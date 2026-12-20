@@ -22,6 +22,7 @@
 #include "src/Overlay/UiColor.h"
 #include "src/Overlay/UiWidgets.h"
 #include "src/ScoreboardState.h"
+#include "src/State/StreamerMode.h"
 
 namespace {
     using ScoreboardFormat::Text;
@@ -603,7 +604,8 @@ namespace {
 
         // A private profile nobody has named yet reads as Tempest Stats shows it.
         const bool unnamedPrivate = player.privateProfile && player.name.empty();
-        const char* name = unnamedPrivate ? "Private profile" : player.name.c_str();
+        const std::string shownName = player.redacted ? player.name : StreamerMode::PlayerName(player.name, player.isLocal);
+        const char* name = unnamedPrivate ? "Private profile" : shownName.c_str();
         float nameX = x;
         if (unnamedPrivate) {
             ScoreboardWidgets::EyeOffIcon(ImVec2(x, nameY + (bodySize - iconSize) * 0.5f), iconSize, palette.textMuted);
@@ -2009,7 +2011,7 @@ namespace {
         const ScoreboardProduct::State& state = ScoreboardProduct::state;
         const ScoreboardLiveView::History* history = table.history;
         const bool hasMatchInfo = snapshot.isInGame && !snapshot.isInDraft;
-        const bool hasId = state.showMatchId && (history ? !history->matchId.empty() : snapshot.matchId != 0);
+        const bool hasId = state.showMatchId && !StreamerMode::Enabled() && (history ? !history->matchId.empty() : snapshot.matchId != 0);
         const bool anyDrag = table.editMode && table.editor && table.editor->draggingStat >= 0;
 
         const ImVec2 origin = ImGui::GetCursorScreenPos();

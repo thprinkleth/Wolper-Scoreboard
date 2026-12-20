@@ -19,6 +19,7 @@
 #include "src/Overlay/OverlayMenuTheme.h"
 #include "src/Overlay/UiColor.h"
 #include "src/ScoreboardState.h"
+#include "src/State/StreamerMode.h"
 
 namespace {
     using PlayerProfileClient::FetchState;
@@ -262,6 +263,7 @@ namespace {
         const LivePlayer live = FindLivePlayer(snapshot.playerId);
         const Profile* profile = snapshot.hasProfile ? &snapshot.profile : nullptr;
         const std::string& name = profile && !profile->name.empty() ? profile->name : snapshot.playerName;
+        const std::string shownName = StreamerMode::PlayerName(name);
         const bool cheater = profile && profile->cheater;
         const float closeSize = S(kCloseButtonSize);
         const ImVec2 closePosition(card.max.x - S(10.0f) - closeSize, top + S(10.0f));
@@ -297,9 +299,9 @@ namespace {
         const float nameSize = S(kNameFontSize);
         const float nameY = top + S(12.0f);
         const float nameRoom = std::max(S(40.0f), closePosition.x - S(6.0f) - left);
-        const float nameWidth = std::min(nameRoom, TextWidth(Strong(), nameSize, name.c_str()));
+        const float nameWidth = std::min(nameRoom, TextWidth(Strong(), nameSize, shownName.c_str()));
         ImGui::PushClipRect(ImVec2(left, nameY - S(2.0f)), ImVec2(left + nameWidth, nameY + nameSize + S(2.0f)), true);
-        PutText(Strong(), nameSize, ImVec2(left, nameY), cheater ? OverlayMenuTheme::Palette::Danger : card.palette.text, name.c_str());
+        PutText(Strong(), nameSize, ImVec2(left, nameY), cheater ? OverlayMenuTheme::Palette::Danger : card.palette.text, shownName.c_str());
         ImGui::PopClipRect();
         ScoreboardWidgets::CopyOnClick("##copyName", ImVec2(left, nameY), ImVec2(left + nameWidth, nameY + nameSize), nameY + nameSize + S(1.0f), card.palette.textMuted, name);
 
