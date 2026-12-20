@@ -15,6 +15,7 @@
 #include "src/Features/ScoreboardWidgets.h"
 #include "src/Overlay/UiColor.h"
 #include "src/Overlay/UiWidgets.h"
+#include "src/State/StreamerMode.h"
 
 namespace {
     using namespace ScoreboardLegacyWidgets;
@@ -149,7 +150,8 @@ namespace {
     void DrawIdentityHeader(const Snapshot& snapshot) {
         const std::string& name = snapshot.hasProfile ? snapshot.profile.name : snapshot.playerName;
         const std::string& playerId = snapshot.hasProfile ? snapshot.profile.id : snapshot.playerId;
-        const char* displayName = name.empty() ? "PLAYER PROFILE" : name.c_str();
+        const std::string shownName = StreamerMode::PlayerName(name);
+        const char* displayName = name.empty() ? "PLAYER PROFILE" : shownName.c_str();
 
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImVec2 minimum = ImGui::GetCursorScreenPos();
@@ -176,7 +178,7 @@ namespace {
         const ImVec4 nameClip(namePosition.x, namePosition.y, badge.nameClipMaxX, namePosition.y + nameFontSize + 2.0f);
         draw->AddText(font, nameFontSize, namePosition, ImGui::GetColorU32(ScoreboardTheme::TitleText), displayName, nullptr, 0.0f, &nameClip);
 
-        const std::string idLabel = playerId.empty() ? "ID --" : "ID " + playerId;
+        const std::string idLabel = playerId.empty() || StreamerMode::Enabled() ? "ID --" : "ID " + playerId;
         const ImVec4 idClip(minimum.x + padding, minimum.y + 41.0f, badge.idClipMaxX, minimum.y + 59.0f);
         const ImVec2 idPosition(minimum.x + padding, minimum.y + 43.0f);
         draw->AddText(font, ImGui::GetFontSize(), idPosition, ScoreboardTheme::Muted(), idLabel.c_str(), nullptr, 0.0f, &idClip);
@@ -294,7 +296,7 @@ namespace {
         // The game hides private profiles from its matches until their own history names them.
         const bool unnamed = player.name.empty();
         ImGui::SetCursorScreenPos(ImVec2(rowStart.x + kHistoryPortraitSize + 8.0f, rowStart.y + (kHistoryPortraitSize - ImGui::GetTextLineHeight()) * 0.5f));
-        ImGui::TextColored(isTracked ? ScoreboardTheme::LocalNameText : (unnamed ? ScoreboardTheme::MutedText : ScoreboardTheme::NameText), "%s", unnamed ? "Private profile" : player.name.c_str());
+        ImGui::TextColored(isTracked ? ScoreboardTheme::LocalNameText : (unnamed ? ScoreboardTheme::MutedText : ScoreboardTheme::NameText), "%s", unnamed ? "Private profile" : StreamerMode::PlayerName(player.name).c_str());
         if (player.party > 0) {
             ImGui::SameLine(0.0f, 7.0f);
             ImGui::PushStyleColor(ImGuiCol_Text, ScoreboardTheme::Party(player.party));
@@ -414,7 +416,8 @@ namespace {
 
         const auto summary = std::find_if(snapshot.matches.begin(), snapshot.matches.end(), [&snapshot](const Match& match) { return match.id == snapshot.selectedMatchId; });
         if (summary != snapshot.matches.end()) {
-            ImGui::TextDisabled("%s  |  MATCH %s  |  %s  |  %s", OrDash(summary->map), summary->id.c_str(), OrDash(summary->date), ScoreboardFormat::Duration(summary->durationSeconds).c_str());
+            const std::string match = StreamerMode::Enabled() ? std::string() : "  |  MATCH " + summary->id;
+            ImGui::TextDisabled("%s%s  |  %s  |  %s", OrDash(summary->map), match.c_str(), OrDash(summary->date), ScoreboardFormat::Duration(summary->durationSeconds).c_str());
         }
         Attribution();
         ImGui::Separator();

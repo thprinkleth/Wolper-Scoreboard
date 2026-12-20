@@ -14,6 +14,7 @@
 #include "src/Overlay/UiColor.h"
 #include "src/Overlay/UiWidgets.h"
 #include "src/ScoreboardState.h"
+#include "src/State/StreamerMode.h"
 
 namespace {
     using ScoreboardProduct::RowDensity;
@@ -168,7 +169,7 @@ namespace {
                 draw->PathStroke(OverlayMenuTheme::Palette::TextMuted, ImDrawFlags_Closed, ShieldThickness(icon));
             }
             ImGui::SetCursorPosX(start + icon + iconGap);
-            ImGui::TextUnformatted(mate.name.c_str());
+            ImGui::TextUnformatted(StreamerMode::PlayerName(mate.name).c_str());
             char matches[32];
             std::snprintf(matches, sizeof(matches), "%d %s", mate.matches, Plural(mate.matches, "match", "matches"));
             ImGui::SameLine(start + icon + iconGap + nameWidth + ImGui::GetFontSize() * 1.2f);
@@ -308,7 +309,7 @@ namespace ScoreboardWidgets {
         float nameWidth = 0.0f;
         for (const PlayerProfileClient::QueuedGroup* queued : {&marks->withCheaters, &marks->withPossible})
             for (const PlayerProfileClient::QueuedMate& mate : queued->accounts)
-                nameWidth = std::max(nameWidth, ImGui::CalcTextSize(mate.name.c_str()).x);
+                nameWidth = std::max(nameWidth, ImGui::CalcTextSize(StreamerMode::PlayerName(mate.name).c_str()).x);
         TooltipTitle("Queued with cheaters", ScoreboardTheme::QueuedWithCheaters);
         std::snprintf(text, sizeof(text), "%d matches together in the last %d days, %d%% won", marks->withCheaters.matches, marks->queuedDays, wonPercent(marks->withCheaters));
         TooltipNote(text);
