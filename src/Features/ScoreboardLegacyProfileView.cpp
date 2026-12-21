@@ -205,7 +205,7 @@ namespace {
         const ImVec4 updatedClip(minimum.x + padding, minimum.y + 61.0f, updatedClipMaxX, maximum.y - 6.0f);
         draw->AddText(font, ImGui::GetFontSize(), ImVec2(minimum.x + padding, minimum.y + 64.0f), ScoreboardTheme::Muted(), updated.c_str(), nullptr, 0.0f, &updatedClip);
         if (!snapshot.updateError.empty() && ImGui::IsMouseHoveringRect(ImVec2(updatedClip.x, updatedClip.y), ImVec2(updatedClip.z, updatedClip.w))) {
-            ImGui::SetTooltip("%s", snapshot.updateError.c_str());
+            UiWidgets::Tooltip(snapshot.updateError.c_str());
         }
 
         DrawBackButton(backPosition, backWidth, buttonHeight);
@@ -238,7 +238,7 @@ namespace {
         KdaCell(match.kills, match.deaths, match.assists, kHistoryPortraitSize);
         NumberCell(ScoreboardTheme::Damage, ScoreboardFormat::Compact(match.damage).c_str(), kHistoryPortraitSize);
         NumberCell(ScoreboardTheme::Neutral, ScoreboardFormat::Duration(match.durationSeconds).c_str(), kHistoryPortraitSize);
-        if (hovered && !match.date.empty()) ImGui::SetTooltip("%s", match.date.c_str());
+        if (hovered && !match.date.empty()) UiWidgets::Tooltip(match.date.c_str());
 
         ImGui::TableNextRow(ImGuiTableRowFlags_None, kHistoryRowSpacing);
         return clicked;

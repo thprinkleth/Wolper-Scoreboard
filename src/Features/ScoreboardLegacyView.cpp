@@ -8,6 +8,7 @@
 #include <iterator>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -246,7 +247,7 @@ namespace {
         }
         ImGui::EndDisabled();
         if (!available && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort)) {
-            ImGui::SetTooltip("%s for this player in the current session.", label);
+            UiWidgets::Tooltip((std::string(label) + " for this player in the current session.").c_str());
         }
     }
 
