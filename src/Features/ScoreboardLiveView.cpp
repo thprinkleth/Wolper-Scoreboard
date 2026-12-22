@@ -12,6 +12,7 @@
 
 #include "ext/imgui/imgui.h"
 #include "src/Features/PlayerProfileClient.h"
+#include "src/Features/ScoreboardEditor.h"
 #include "src/Features/ScoreboardFormat.h"
 #include "src/Features/ScoreboardLoadoutView.h"
 #include "src/Features/ScoreboardMute.h"
@@ -737,7 +738,7 @@ namespace {
     struct InlineEditorState {
         bool openPlayerPopup = false;
         bool openTeamPopup = false;
-        bool openAddColPopup = false;
+        bool openColumnsPopup = false;
         bool openFooterPopup = false;
         bool openColumnPopup = false;
         StatColumn popupColumn = StatColumn::Player;
@@ -1815,7 +1816,7 @@ namespace {
                     if (hdrHovered && !removeHovered && !hdrActive) UiWidgets::Tooltip("Click for column options. Drag to move.");
 
                     draw->AddRectFilled(hMin, hMax, WithAlpha(table.palette.panelBg, 110), S(4.0f));
-                    draw->AddRect(hMin, hMax, WithAlpha(table.palette.border, 190), S(4.0f), 0, 1.0f);
+                    draw->AddRect(hMin, hMax, hdrHovered || removeHovered || hdrActive ? WithAlpha(table.palette.border, 130) : table.palette.border, S(4.0f), 0, 1.0f);
 
                     if (isPlayer) {
                         DrawDragGrip(draw, drawnLeft + S(6.0f), centerY, WithAlpha(table.palette.textFaint, 165));
@@ -1829,7 +1830,7 @@ namespace {
                         CenteredText(font, size, drawnLeft, colWidth, centerY, table.palette.textMuted, column.header);
                     }
 
-                    if (isRemovable) {
+                    if (isRemovable && (hdrHovered || removeHovered)) {
                         draw->PushClipRectFullScreen();
                         const ImU32 circleBg = removeHovered ? OverlayMenuTheme::Palette::Danger : WithAlpha(OverlayMenuTheme::Palette::WindowBg, 248);
                         const ImU32 circleBorder = removeHovered ? OverlayMenuTheme::Palette::Danger : WithAlpha(table.palette.textMuted, 130);
@@ -2170,23 +2171,23 @@ namespace {
             rightLimit = hitMin.x - S(8.0f);
         }
 
-        if (table.editMode && table.editor && HasHiddenStatColumn()) {
-            const char* addText = "+ Add col";
-            const float addW = TextWidth(strong, smallSize, addText) + S(16.0f);
-            const float addH = std::min(height - S(6.0f), S(20.0f));
-            const ImVec2 addMin(rightLimit - addW, centerY - addH * 0.5f);
-            const ImVec2 addMax(rightLimit, centerY + addH * 0.5f);
-            ImGui::SetCursorScreenPos(addMin);
-            if (ImGui::InvisibleButton("##addHiddenCol", ImVec2(addW, addH)) && !anyDrag) {
-                table.editor->openAddColPopup = true;
-                table.editor->popupAnchor = ImVec2(addMin.x, origin.y - S(4.0f));
+        if (table.editMode && table.editor) {
+            const char* columnsText = HasHiddenStatColumn() ? "+ Column" : "Columns";
+            const float columnsW = TextWidth(strong, smallSize, "+ Column") + S(16.0f);
+            const float columnsH = std::min(height - S(6.0f), S(20.0f));
+            const ImVec2 columnsMin(rightLimit - columnsW, centerY - columnsH * 0.5f);
+            const ImVec2 columnsMax(rightLimit, centerY + columnsH * 0.5f);
+            ImGui::SetCursorScreenPos(columnsMin);
+            if (ImGui::InvisibleButton("##columns", ImVec2(columnsW, columnsH)) && !anyDrag) {
+                table.editor->openColumnsPopup = true;
+                table.editor->popupAnchor = ImVec2(columnsMin.x, origin.y - S(4.0f));
             }
-            const bool addHovered = !anyDrag && ImGui::IsItemHovered();
-            if (addHovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-            draw->AddRectFilled(addMin, addMax, table.palette.slotFill, S(5.0f));
-            draw->AddRect(addMin, addMax, table.palette.hairline, S(5.0f), 0, 1.0f);
-            CenteredText(strong, smallSize, addMin.x, addW, centerY, table.palette.textMuted, addText);
-            rightLimit = addMin.x - S(8.0f);
+            const bool columnsHovered = !anyDrag && ImGui::IsItemHovered();
+            if (columnsHovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            draw->AddRectFilled(columnsMin, columnsMax, table.palette.slotFill, S(5.0f));
+            draw->AddRect(columnsMin, columnsMax, table.palette.hairline, S(5.0f), 0, 1.0f);
+            CenteredText(strong, smallSize, columnsMin.x, columnsW, centerY, columnsHovered ? table.palette.text : table.palette.textMuted, columnsText);
+            rightLimit = columnsMin.x - S(8.0f);
         }
 
         if (history) {
@@ -2239,12 +2240,24 @@ namespace {
         ImGui::PopClipRect();
     }
 
-    void ColumnShadeRow(const StatColumn id) {
+    void WriteShade(const float shade, char* buffer, const std::size_t size) {
+        const int percent = static_cast<int>(std::round(shade * 100.0f));
+        std::snprintf(buffer, size, percent == 0 ? "%d%%" : "%+d%%", percent);
+    }
+
+    void ColumnShadeDial(const StatColumn id) {
         float& shade = ScoreboardProduct::state.columnShades[static_cast<int>(id)];
-        float percent = shade * 100.0f;
-        if (UiWidgets::SliderRow("inlineColumnShade", "Background brightness", &percent, -100.0f, 100.0f, "%+.0f%%", "Below 0 darkens this column's cells on every tab, above 0 lightens them.")) {
-            shade = std::round(percent) / 100.0f;
+        UiWidgets::BeginDials(1, true);
+        if (UiWidgets::DialAmount("columnShade", "Brightness", &shade, -1.0f, 1.0f, WriteShade, "Below 0 darkens this column's cells on every tab, above 0 lightens them.")) {
+            shade = std::round(shade * 100.0f) / 100.0f;
         }
+        UiWidgets::EndDials();
+    }
+
+    // The last column beside the player's stays.
+    bool CanHideColumn(const StatColumnConfig& column) {
+        const ScoreboardProduct::StatColumnList& columns = ActiveTabColumns();
+        return !column.visible || std::count_if(columns.begin(), columns.end(), [](const StatColumnConfig& entry) { return entry.visible && IsOptionalColumn(entry.id); }) > 1;
     }
 
     void RenderInlineEditorPopups(InlineEditorState& editor) {
@@ -2260,9 +2273,9 @@ namespace {
             ImGui::OpenPopup("##sbTeamEditPopup");
             editor.openTeamPopup = false;
         }
-        if (editor.openAddColPopup) {
-            ImGui::OpenPopup("##sbAddColPopup");
-            editor.openAddColPopup = false;
+        if (editor.openColumnsPopup) {
+            ImGui::OpenPopup("##sbColumnsPopup");
+            editor.openColumnsPopup = false;
         }
         if (editor.openFooterPopup) {
             ImGui::OpenPopup("##sbFooterPopup");
@@ -2270,108 +2283,77 @@ namespace {
         }
 
         ScoreboardProduct::State& state = ScoreboardProduct::state;
-        const ImGuiViewport* viewport = ImGui::GetMainViewport();
-        constexpr float kScreenPad = 14.0f;
-        constexpr float kBottomClearance = 48.0f;
-        const auto beginPopup = [&](const char* id, const float width) {
-            const float workTop = viewport->WorkPos.y + kScreenPad;
-            const float workBottom = viewport->WorkPos.y + viewport->WorkSize.y - kBottomClearance;
-            const float workLeft = viewport->WorkPos.x + kScreenPad;
-            const float workRight = viewport->WorkPos.x + viewport->WorkSize.x - kScreenPad;
-            const float clampedX = std::clamp(editor.popupAnchor.x, workLeft, std::max(workLeft, workRight - width));
-            const float anchorY = std::clamp(editor.popupAnchor.y, workTop, workBottom);
-            const float spaceBelow = workBottom - anchorY;
-            const float spaceAbove = anchorY - workTop;
-            const bool openUpward = spaceBelow < 460.0f && spaceAbove > spaceBelow;
-            const float maxH = std::max(180.0f, (openUpward ? spaceAbove : spaceBelow) - 8.0f);
-            ImGui::SetNextWindowPos(ImVec2(clampedX, anchorY), ImGuiCond_Always, openUpward ? ImVec2(0.0f, 1.0f) : ImVec2(0.0f, 0.0f));
-            ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
-            ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, maxH));
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 10.0f));
-            const bool open = ImGui::BeginPopup(id);
-            ImGui::PopStyleVar();
-            return open;
-        };
+        const float fontSize = ImGui::GetFontSize();
+        const auto beginPopup = [&editor, fontSize](const char* id, const float width) { return ScoreboardEditor::BeginPopup(id, width, fontSize * 27.0f, editor.popupAnchor.x, editor.popupAnchor.y, editor.popupAnchor.y); };
 
-        if (beginPopup("##sbAddColPopup", 250.0f)) {
-            UiWidgets::BeginSection(nullptr);
-            ScoreboardProduct::StatColumnList& columns = ActiveTabColumns();
-            for (StatColumnConfig& entry : columns) {
-                if (entry.visible || !IsOptionalColumn(entry.id)) continue;
-                Text addLabel;
-                std::snprintf(addLabel.value, sizeof(addLabel.value), "+ %s", ColumnDisplayName(entry.id));
-                if (UiWidgets::ActionRow(addLabel.c_str(), nullptr, UiWidgets::ButtonKind::Secondary)) {
-                    entry.visible = true;
-                }
-            }
-            if (UiWidgets::ActionRow("Reset column order", nullptr, UiWidgets::ButtonKind::Secondary)) {
-                columns = ScoreboardProduct::DefaultTabColumns(ScoreboardLiveView::ActiveTab());
-            }
-            UiWidgets::EndSection();
+        if (beginPopup("##sbColumnsPopup", fontSize * 14.0f)) {
+            UiWidgets::TitleLine("Columns", UiWidgets::SmallButtonWidth("Reset"));
+            if (UiWidgets::SmallButton("Reset")) ActiveTabColumns() = ScoreboardProduct::DefaultTabColumns(ScoreboardLiveView::ActiveTab());
+            UiWidgets::BeginRings("");
+            ScoreboardLiveView::DrawColumnSwitches();
+            UiWidgets::EndRings();
             ImGui::EndPopup();
         }
 
-        if (beginPopup("##sbPlayerEditPopup", 340.0f)) {
-            UiWidgets::BeginSection(nullptr);
-            UiWidgets::SwitchRow("Champion portraits", &state.showPortraits);
-            UiWidgets::SwitchRow("Passive icon", &state.showPassiveIcon);
-            UiWidgets::SwitchRow("Platform icon", &state.showPlatformIcon);
-            UiWidgets::SwitchRow("Party tags and row tint", &state.showPartyBadges);
-            UiWidgets::SwitchRow("Cheater badges", &state.showReportBadges);
-            UiWidgets::SwitchRow("Elo under name", &state.showPlayerElo);
-            UiWidgets::SwitchRow("Account level", &state.showLevel);
-            UiWidgets::SwitchRow("Career win rate", &state.showWinRate);
-            UiWidgets::SwitchRow("Career KDA", &state.showCareerKda);
-            static constexpr const char* kMuteLabels[] = {"Hover", "Always", "Hidden"};
-            int muteIdx = std::clamp(static_cast<int>(state.muteVisibility), 0, ScoreboardProduct::MuteVisibilityCount - 1);
-            if (UiWidgets::SegmentedRow("inlineMuteVis", "Mute buttons", kMuteLabels, ScoreboardProduct::MuteVisibilityCount, &muteIdx)) {
-                state.muteVisibility = static_cast<MuteVisibility>(muteIdx);
-            }
-            static constexpr const char* kSortLabels[] = {"None", "KDA", "Cred", "Dmg", "Elo"};
-            int sortIdx = std::clamp(static_cast<int>(state.sortMode), 0, ScoreboardProduct::SortModeCount - 1);
-            if (UiWidgets::SegmentedRow("inlineSortMode", "Sort by", kSortLabels, ScoreboardProduct::SortModeCount, &sortIdx)) {
-                state.sortMode = static_cast<SortMode>(sortIdx);
-            }
-            ColumnShadeRow(StatColumn::Player);
-            UiWidgets::EndSection();
+        if (beginPopup("##sbPlayerEditPopup", fontSize * 28.0f)) {
+            UiWidgets::BeginGroups(2, fontSize * 11.0f);
+            UiWidgets::BeginRings("Player");
+            UiWidgets::RingSwitch("Champion portraits", &state.showPortraits);
+            UiWidgets::RingSwitch("Passive icon", &state.showPassiveIcon);
+            UiWidgets::RingSwitch("Platform icon", &state.showPlatformIcon);
+            UiWidgets::RingSwitch("Party tags", &state.showPartyBadges, "Also tints the rows of a party.");
+            UiWidgets::RingSwitch("Cheater badges", &state.showReportBadges);
+            UiWidgets::EndRings();
+            UiWidgets::BeginRings("Under the name");
+            UiWidgets::RingSwitch("Elo", &state.showPlayerElo, "In place of a column of its own.");
+            UiWidgets::RingSwitch("Account level", &state.showLevel);
+            UiWidgets::RingSwitch("Career win rate", &state.showWinRate);
+            UiWidgets::RingSwitch("Career KDA", &state.showCareerKda);
+            UiWidgets::EndRings();
+            ScoreboardEditor::EndGroups();
+            static constexpr const char* kMuteNames[] = {"On hover", "Always", "Hidden"};
+            ScoreboardEditor::WordChoice("Mute buttons", kMuteNames, state.muteVisibility);
+            ScoreboardEditor::WordChoice("Sort by", ScoreboardEditor::SortNames, state.sortMode);
+            ColumnShadeDial(StatColumn::Player);
             ImGui::EndPopup();
         }
 
-        if (beginPopup("##sbColumnPopup", 340.0f)) {
-            UiWidgets::BeginSection(ColumnDisplayName(editor.popupColumn));
-            ColumnShadeRow(editor.popupColumn);
-            UiWidgets::EndSection();
+        if (beginPopup("##sbColumnPopup", fontSize * 14.0f)) {
+            const int index = FindColumnConfigIndex(editor.popupColumn);
+            UiWidgets::TitleLine(ColumnDisplayName(editor.popupColumn), UiWidgets::SmallButtonWidth("Hide"));
+            ImGui::BeginDisabled(index < 0 || !CanHideColumn(ActiveTabColumns()[index]));
+            if (UiWidgets::SmallButton("Hide")) {
+                ActiveTabColumns()[index].visible = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndDisabled();
+            ColumnShadeDial(editor.popupColumn);
             ImGui::EndPopup();
         }
 
-        if (beginPopup("##sbTeamEditPopup", 340.0f)) {
-            UiWidgets::BeginSection(nullptr);
-            static constexpr const char* kTeamLabels[] = {"Side rail", "Banner", "Hidden"};
-            int teamIdx = std::clamp(static_cast<int>(state.teamStyle), 0, ScoreboardProduct::TeamStyleCount - 1);
-            if (UiWidgets::SegmentedRow("inlineTeamStyle", "Team labels", kTeamLabels, ScoreboardProduct::TeamStyleCount, &teamIdx)) {
-                state.teamStyle = static_cast<TeamStyle>(teamIdx);
-            }
-            UiWidgets::SwitchRow("Average Elo in rails", &state.showTeamAvgElo);
-            UiWidgets::SwitchRow("Team totals", &state.showTeamTotals);
-            UiWidgets::SliderRow("inlineTeamTint", "Team tint", &state.teamTint, 0.0f, 1.0f, "%.2f");
-            if (UiWidgets::ColorRow("inlineAllyColor", "Allies color", state.colors.allyColor, false)) {
-                state.themePreset = ScoreboardProduct::ThemePreset::Custom;
-            }
-            if (UiWidgets::ColorRow("inlineEnemyColor", "Enemies color", state.colors.enemyColor, false)) {
-                state.themePreset = ScoreboardProduct::ThemePreset::Custom;
-            }
-            if (UiWidgets::ColorRow("inlineLocalColor", "Local highlight", state.colors.localColor, false)) {
-                state.themePreset = ScoreboardProduct::ThemePreset::Custom;
-            }
-            UiWidgets::EndSection();
+        if (beginPopup("##sbTeamEditPopup", fontSize * 23.0f)) {
+            static constexpr const char* kTeamNames[] = {"Side rail", "Banner", "Hidden"};
+            ScoreboardEditor::WordChoice("Team labels", kTeamNames, state.teamStyle);
+            UiWidgets::BeginGroups(2, fontSize * 9.0f);
+            UiWidgets::BeginRings("Shown");
+            UiWidgets::RingSwitch("Average Elo", &state.showTeamAvgElo, "Beside each team's name.");
+            UiWidgets::RingSwitch("Team totals", &state.showTeamTotals, "A summary row for each team. Drag one on the scoreboard to put it above or below its team.");
+            UiWidgets::EndRings();
+            UiWidgets::BeginRings("Colors");
+            ScoreboardEditor::TeamColorRings();
+            UiWidgets::EndRings();
+            ScoreboardEditor::EndGroups();
+            UiWidgets::BeginDials(1, true);
+            UiWidgets::DialAmount("teamTint", "Team tint", &state.teamTint, 0.0f, 1.0f, ScoreboardEditor::WritePercent, ScoreboardEditor::TeamTintHelp);
+            UiWidgets::EndDials();
             ImGui::EndPopup();
         }
 
-        if (beginPopup("##sbFooterPopup", 320.0f)) {
-            UiWidgets::BeginSection(nullptr);
-            UiWidgets::SwitchRow("Cauterize scale in footer", &state.showCauterize, "Shows the 0%–90% anti-healing scale in the bottom left of the footer.");
-            UiWidgets::SwitchRow("Match ID in footer", &state.showMatchId);
-            UiWidgets::EndSection();
+        if (beginPopup("##sbFooterPopup", fontSize * 14.0f)) {
+            UiWidgets::BeginRings("Footer");
+            UiWidgets::RingSwitch("Cauterize scale", &state.showCauterize, ScoreboardEditor::CauterizeHelp);
+            UiWidgets::RingSwitch("Match ID", &state.showMatchId);
+            UiWidgets::EndRings();
             ImGui::EndPopup();
         }
     }
@@ -2559,11 +2541,13 @@ namespace ScoreboardLiveView {
         return {scale, std::min(naturalW * scale, availableW)};
     }
 
-    Fit FitToWidth(const float maxWidth, const float maxScale) {
-        const float naturalW = NaturalWidth();
-        const float clampedWidth = std::max(280.0f, maxWidth);
-        const float scale = std::clamp(clampedWidth / naturalW, 0.35f, maxScale);
-        return {scale, std::min(naturalW * scale, clampedWidth)};
+    ImVec2 NaturalSize(const Scoreboard::Snapshot& snapshot) {
+        const std::vector<Scoreboard::PlayerEntry> practice = PracticeRoster(snapshot);
+        const std::span<const Scoreboard::PlayerEntry> players = ShownPlayers(snapshot, practice);
+        // Draw fills up either team with empty rows.
+        const std::size_t allies = static_cast<std::size_t>(std::count_if(players.begin(), players.end(), [](const Scoreboard::PlayerEntry& player) { return player.isAlly; }));
+        const std::size_t rows = std::max(kTeamSize, allies) + std::max(kTeamSize, players.size() - allies);
+        return ImVec2(NaturalWidth(), NaturalHeightFor(static_cast<int>(rows), snapshot));
     }
 
     bool IsDraggingColumn() {
@@ -2694,5 +2678,15 @@ namespace ScoreboardLiveView {
 
     void DrawEditorPopups() {
         RenderInlineEditorPopups(g_editor);
+    }
+
+    void DrawColumnSwitches() {
+        ScoreboardProduct::StatColumnList& columns = ActiveTabColumns();
+        for (StatColumnConfig& entry : columns) {
+            if (!IsOptionalColumn(entry.id)) continue;
+            ImGui::BeginDisabled(!CanHideColumn(entry));
+            UiWidgets::RingSwitch(ColumnDisplayName(entry.id), &entry.visible);
+            ImGui::EndDisabled();
+        }
     }
 } // namespace ScoreboardLiveView

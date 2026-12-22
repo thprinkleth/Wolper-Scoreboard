@@ -20,8 +20,8 @@ namespace ScoreboardLiveView {
 
     // Scale and window width for the active scoreboard layout and user sizing.
     Fit FitToDisplay(const ImVec2& display, const Scoreboard::Snapshot& snapshot);
-    // Fits the scoreboard cleanly inside a fixed-width preview container.
-    Fit FitToWidth(float maxWidth, float maxScale = 0.85f);
+    // The card's size at scale 1.
+    ImVec2 NaturalSize(const Scoreboard::Snapshot& snapshot);
 
     // Representative 5v5 match data for the lobby preview and placement.
     const Scoreboard::Snapshot& MockSnapshot();
@@ -53,6 +53,8 @@ namespace ScoreboardLiveView {
     // `editMode` is true, headers, rails, and cells can be clicked or dragged
     // inline to customize the scoreboard in place.
     void Draw(const Scoreboard::Snapshot& snapshot, const Selection& selection, float width, float scale, bool allowProfileClick = true, bool editMode = false, const History* history = nullptr);
-    // Renders any open inline-editor popups using normal (unscaled) menu styling.
+    // The pop-ups that clicks on a scoreboard drawn with `editMode` open, at the menu's own scale.
     void DrawEditorPopups();
+    // A switch for each column of the active tab.
+    void DrawColumnSwitches();
 } // namespace ScoreboardLiveView

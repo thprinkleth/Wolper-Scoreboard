@@ -15,6 +15,7 @@
 #include "ext/imgui/imgui.h"
 #include "src/Features/PlayerProfileClient.h"
 #include "src/Features/ScoreboardDataStore.h"
+#include "src/Features/ScoreboardEditor.h"
 #include "src/Features/ScoreboardLegacyProfileView.h"
 #include "src/Features/ScoreboardLegacyView.h"
 #include "src/Features/ScoreboardLiveView.h"
@@ -195,7 +196,7 @@ namespace {
         CustomizeDrag drag = CustomizeDrag::None;
         char shareInput[256]{};
         bool shareEditing = false;
-        bool shareInvalid = false;
+        const char* shareError = nullptr;
         ImVec2 dragStartMouse{};
         ImVec2 moveGrabOffset{};
         float dragStartValue = 1.0f;
@@ -323,42 +324,134 @@ namespace {
         UiWidgets::PopHudStyle();
     }
 
-    const char* ColumnLabel(const StatColumn col) {
-        switch (col) {
-            case StatColumn::Elo:
-                return "Elo";
-            case StatColumn::Talent:
-                return "Talent";
-            case StatColumn::Credits:
-                return "Credits";
-            case StatColumn::Kda:
-                return "K / D / A";
-            case StatColumn::Objective:
-                return "Objective";
-            case StatColumn::Damage:
-                return "Damage";
-            case StatColumn::Shielding:
-                return "Shielding";
-            case StatColumn::Healing:
-                return "Healing";
-            case StatColumn::Ping:
-                return "Ping";
-            case StatColumn::Player:
-                return "Player";
-            case StatColumn::Cards:
-                return "Cards";
-            case StatColumn::Items:
-                return "Items";
-        }
-        return "";
+    void WriteScale(const float scale, char* buffer, const std::size_t size) {
+        std::snprintf(buffer, size, "%.2fx", scale);
     }
 
-    template<typename Enum>
-    bool EnumSegmentedRow(const char* id, const char* label, const char* const* options, const int count, Enum& value) {
-        int index = std::clamp(static_cast<int>(value), 0, count - 1);
-        if (!UiWidgets::SegmentedRow(id, label, options, count, &index)) return false;
-        value = static_cast<Enum>(index);
-        return true;
+    void WriteRadius(const float radius, char* buffer, const std::size_t size) {
+        std::snprintf(buffer, size, "%.0f px", radius);
+    }
+
+    void ThemeEditor() {
+        int theme = std::clamp(static_cast<int>(state.themePreset), 0, ThemePresetCount - 1);
+        UiWidgets::BeginRings("Theme");
+        if (UiWidgets::RingWords("##theme", ScoreboardEditor::ThemeNames, ThemePresetCount, &theme)) ApplyThemePreset(state, static_cast<ThemePreset>(theme));
+        UiWidgets::EndRings();
+        ScoreboardEditor::WordChoice("Numbers", ScoreboardEditor::NumberNames, state.numberStyle);
+
+        const float fontSize = ImGui::GetFontSize();
+        UiWidgets::BeginGroups(2, fontSize * 10.0f);
+        UiWidgets::BeginRings("Card");
+        ScoreboardEditor::CardColorRings();
+        UiWidgets::EndRings();
+        UiWidgets::BeginRings("Teams");
+        ScoreboardEditor::TeamColorRings();
+        UiWidgets::EndRings();
+        UiWidgets::BeginRings("In the table");
+        ScoreboardEditor::NumberRings();
+        UiWidgets::EndRings();
+        UiWidgets::BeginRings("");
+        UiWidgets::BeginDials(1);
+        UiWidgets::DialAmount("teamTint", "Team tint", &state.teamTint, 0.0f, 1.0f, ScoreboardEditor::WritePercent, ScoreboardEditor::TeamTintHelp);
+        UiWidgets::EndDials();
+        UiWidgets::EndRings();
+        UiWidgets::EndGroups();
+    }
+
+    void SizeEditor() {
+        UiWidgets::BeginDials(4, true);
+        ImGui::BeginDisabled(state.scaleMode != ScaleMode::Custom);
+        UiWidgets::DialAmount("scale", "Size", &state.customScale, MinimumScale, MaximumScale, WriteScale);
+        ImGui::EndDisabled();
+        UiWidgets::DialAmount("width", "Table width", &state.widthScale, MinimumWidthScale, MaximumWidthScale, WriteScale);
+        UiWidgets::DialAmount("rounding", "Corners", &state.cornerRounding, 0.0f, MaximumCornerRounding, WriteRadius);
+        UiWidgets::DialAmount("opacity", "Opacity", &state.opacity, MinimumOpacity, 1.0f, ScoreboardEditor::WritePercent);
+        UiWidgets::EndDials();
+        ImGui::Dummy(ImVec2(0.0f, 0.0f));
+
+        static constexpr const char* kSizes[ScaleModeCount] = {"Fits the screen", "As set above"};
+        ScoreboardEditor::WordChoice("Size", kSizes, state.scaleMode);
+        static constexpr const char* kPlaces[] = {"Top", "Center", "Bottom"};
+        int place = state.position.y < 0.38f ? 0 : (state.position.y > 0.62f ? 2 : 1);
+        if (ScoreboardEditor::WordChoice("Place on screen", kPlaces, place)) {
+            state.position.x = 0.5f;
+            state.position.y = place == 0 ? 0.24f : (place == 2 ? 0.76f : 0.5f);
+        }
+        ScoreboardEditor::WordChoice("Row height", ScoreboardEditor::RowHeightNames, state.rowDensity);
+        ScoreboardEditor::WordChoice("Sort by", ScoreboardEditor::SortNames, state.sortMode);
+
+        UiWidgets::BeginGroups(2, ImGui::GetFontSize() * 10.0f);
+        UiWidgets::BeginRings("Under the name");
+        UiWidgets::RingSwitch("Elo", &state.showPlayerElo);
+        UiWidgets::EndRings();
+        UiWidgets::BeginRings("Behind it");
+        bool blurBehind = state.blurBehind.load(std::memory_order_relaxed);
+        if (UiWidgets::RingSwitch("Blur the game", &blurBehind, ScoreboardEditor::BlurHelp)) state.blurBehind.store(blurBehind, std::memory_order_relaxed);
+        UiWidgets::EndRings();
+        UiWidgets::EndGroups();
+    }
+
+    void TabsEditor() {
+        const int tabIndex = ScoreboardLiveView::ActiveTab();
+        const int tabCount = static_cast<int>(state.tabs.size());
+        const float actionsWidth = UiWidgets::SmallButtonWidth("Remove") + UiWidgets::SmallButtonWidth("Add a copy") + ImGui::GetStyle().ItemSpacing.x;
+        UiWidgets::TitleLine("Tab", actionsWidth);
+        ImGui::BeginDisabled(tabCount <= 1);
+        const bool remove = UiWidgets::SmallButton("Remove");
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(tabCount >= MaximumTabs);
+        const bool add = UiWidgets::SmallButton("Add a copy");
+        ImGui::EndDisabled();
+        UiWidgets::TextField("##custTabName", "Tab name", state.tabs[tabIndex].name, sizeof(state.tabs[tabIndex].name), 0, -1.0f);
+        ImGui::Dummy(ImVec2(0.0f, 0.0f));
+
+        UiWidgets::BeginGroups(2, ImGui::GetFontSize() * 10.0f);
+        UiWidgets::BeginRings("Columns");
+        ScoreboardLiveView::DrawColumnSwitches();
+        UiWidgets::EndRings();
+        UiWidgets::BeginRings("In the columns");
+        UiWidgets::RingSwitch("Damage taken", &state.showDamageTaken, "Shown under Damage. Estimated from the game's per-life average.");
+        UiWidgets::RingSwitch("Self healing", &state.showSelfHealing, "Shown under Healing. Counts the healing seen since the scoreboard was turned on.");
+        UiWidgets::EndRings();
+        UiWidgets::BeginRings("Around them");
+        UiWidgets::RingSwitch("Team totals", &state.showTeamTotals, "A summary row for each team. Drag one on the scoreboard to put it above or below its team.");
+        UiWidgets::RingSwitch("Cauterize scale", &state.showCauterize, ScoreboardEditor::CauterizeHelp);
+        UiWidgets::EndRings();
+        UiWidgets::BeginRings("");
+        if (UiWidgets::SmallButton("Reset columns")) state.tabs[tabIndex].columns = DefaultTabColumns(tabIndex);
+        UiWidgets::EndRings();
+        UiWidgets::EndGroups();
+
+        if (remove) {
+            state.tabs.erase(state.tabs.begin() + tabIndex);
+            ScoreboardLiveView::SetActiveTab(std::min(tabIndex, tabCount - 2));
+        } else if (add) {
+            char name[TabNameCapacity];
+            std::snprintf(name, sizeof(name), "Tab %d", tabCount + 1);
+            const StatColumnList columns = state.tabs[tabIndex].columns;
+            state.tabs.push_back(MakeTab(name, columns));
+            ScoreboardLiveView::SetActiveTab(tabCount);
+        }
+    }
+
+    void ShareEditor() {
+        if (!g_customize.shareEditing) {
+            const std::string encoded = ShareCode::Encode(state);
+            std::snprintf(g_customize.shareInput, sizeof(g_customize.shareInput), "%s", encoded.c_str());
+            g_customize.shareError = nullptr;
+        }
+        UiWidgets::TitleLine("Share code", UiWidgets::SmallButtonWidth("Copy"));
+        if (UiWidgets::SmallButton("Copy")) {
+            const std::string encoded = ShareCode::Encode(state);
+            ImGui::SetClipboardText(encoded.c_str());
+        }
+        const bool edited = UiWidgets::TextField("##custShareCode", "WOLPER-SB-...", g_customize.shareInput, sizeof(g_customize.shareInput), ImGuiInputTextFlags_AutoSelectAll, -1.0f);
+        g_customize.shareEditing = ImGui::IsItemActive();
+        if (edited) g_customize.shareError = g_customize.shareInput[0] != '\0' ? ShareCode::Decode(g_customize.shareInput, state).error : nullptr;
+        ImGui::PushStyleColor(ImGuiCol_Text, g_customize.shareError ? OverlayMenuTheme::Palette::Danger : OverlayMenuTheme::Palette::TextMuted);
+        ImGui::TextUnformatted(g_customize.shareError ? g_customize.shareError : "Paste someone else's code over it to take their layout.");
+        ImGui::PopStyleColor();
     }
 
     // Draw onto the scoreboard window's own drawlist with full-screen clipping so
@@ -514,182 +607,22 @@ namespace {
             }
             g_customize.barSize = ImGui::GetWindowSize();
 
-            const auto beginPopup = [&](const char* id, const float width) {
-                constexpr float kPopupPad = 14.0f;
-                constexpr float kBottomClearance = 48.0f;
-                const float workTop = viewport->WorkPos.y + kPopupPad;
-                const float workBottom = viewport->WorkPos.y + viewport->WorkSize.y - kBottomClearance;
-                const float workLeft = viewport->WorkPos.x + kPopupPad;
-                const float workRight = viewport->WorkPos.x + viewport->WorkSize.x - kPopupPad;
-                const float spaceBelow = workBottom - (g_customize.popupBtnMax.y + 8.0f);
-                const float spaceAbove = (g_customize.popupBtnMin.y - 8.0f) - workTop;
-                const bool openAbove = spaceAbove > spaceBelow || spaceBelow < 480.0f;
-                const float anchorX = std::clamp(g_customize.popupBtnMin.x, workLeft, std::max(workLeft, workRight - width));
-                const float anchorY = openAbove ? (g_customize.popupBtnMin.y - 8.0f) : (g_customize.popupBtnMax.y + 8.0f);
-                const float maxH = std::max(200.0f, (openAbove ? spaceAbove : spaceBelow) - 4.0f);
-                ImGui::SetNextWindowPos(ImVec2(anchorX, std::clamp(anchorY, workTop, workBottom)), ImGuiCond_Always, openAbove ? ImVec2(0.0f, 1.0f) : ImVec2(0.0f, 0.0f));
-                ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
-                ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, maxH));
-                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 10.0f));
-                const bool open = ImGui::BeginPopup(id);
-                ImGui::PopStyleVar();
-                return open;
+            const float fontSize = ImGui::GetFontSize();
+            const float popupGap = std::round(fontSize * 0.6f);
+            const auto editorPopup = [&](const char* id, const float width, void (*draw)()) {
+                if (!ScoreboardEditor::BeginPopup(id, width, fontSize * 27.0f, g_customize.popupBtnMin.x, g_customize.popupBtnMin.y - popupGap, g_customize.popupBtnMax.y + popupGap)) return;
+                draw();
+                ImGui::EndPopup();
             };
-
-            if (beginPopup("##custColors", 360.0f)) {
-                UiWidgets::BeginSection(nullptr);
-                static constexpr const char* kPresets[] = {"Tempest", "Wolper", "Midnight", "Custom"};
-                int preset = static_cast<int>(state.themePreset);
-                if (UiWidgets::SegmentedRow("custPreset", "Preset", kPresets, ThemePresetCount, &preset)) {
-                    ApplyThemePreset(state, static_cast<ThemePreset>(preset));
-                }
-                UiWidgets::SliderRow("custTeamTint", "Team tint", &state.teamTint, 0.0f, 1.0f, "%.2f");
-                UiWidgets::SwitchRow("Colorize stat numbers", &state.colors.colorizeStats);
-                UiWidgets::SwitchRow("Highlight match best", &state.highlightBest);
-                static constexpr const char* kNums[] = {"115,658", "115.7k"};
-                EnumSegmentedRow("custNum", "Number format", kNums, NumberStyleCount, state.numberStyle);
-                auto editColor = [](const char* id, const char* label, float (&rgb)[3]) {
-                    if (UiWidgets::ColorRow(id, label, rgb, false)) state.themePreset = ThemePreset::Custom;
-                };
-                editColor("custPanel", "Card background", state.colors.panelBg);
-                editColor("custHeader", "Header and footer", state.colors.headerBg);
-                editColor("custRow", "Row surface", state.colors.rowBg);
-                editColor("custAlly", "Allies color", state.colors.allyColor);
-                editColor("custEnemy", "Enemies color", state.colors.enemyColor);
-                editColor("custLocal", "Local highlight", state.colors.localColor);
-                editColor("custBest", "Best-in-match", state.colors.bestStatColor);
-                UiWidgets::EndSection();
-                ImGui::EndPopup();
-            }
-
-            if (beginPopup("##custSize", 360.0f)) {
-                UiWidgets::BeginSection(nullptr);
-                static constexpr const char* kScaleModes[] = {"Auto", "Custom"};
-                EnumSegmentedRow("custScaleMode", "Scale mode", kScaleModes, ScaleModeCount, state.scaleMode);
-                if (OverlayMenuTheme::BeginReveal("custScaleRev", state.scaleMode == ScaleMode::Custom)) {
-                    UiWidgets::SliderRow("custScale", "Scale", &state.customScale, MinimumScale, MaximumScale, "%.2fx");
-                    OverlayMenuTheme::EndReveal();
-                }
-                UiWidgets::SliderRow("custWidth", "Table width", &state.widthScale, MinimumWidthScale, MaximumWidthScale, "%.2fx");
-                static constexpr const char* kDensity[] = {"Compact", "Standard", "Spacious"};
-                EnumSegmentedRow("custDensity", "Row height", kDensity, RowDensityCount, state.rowDensity);
-                UiWidgets::SliderRow("custRound", "Corner radius", &state.cornerRounding, 0.0f, MaximumCornerRounding, "%.0f px");
-                UiWidgets::SliderRow("custOpacity", "Opacity", &state.opacity, MinimumOpacity, 1.0f, "%.2f");
-                static constexpr const char* kAnchors[] = {"Top", "Center", "Bottom"};
-                int anchor = state.position.y < 0.38f ? 0 : (state.position.y > 0.62f ? 2 : 1);
-                if (UiWidgets::SegmentedRow("custAnchor", "Anchor", kAnchors, 3, &anchor)) {
-                    state.position.x = 0.5f;
-                    state.position.y = anchor == 0 ? 0.24f : (anchor == 2 ? 0.76f : 0.5f);
-                }
-                static constexpr const char* kSortLabels[] = {"None", "KDA", "Cred", "Dmg", "Elo"};
-                EnumSegmentedRow("custSort", "Sort by", kSortLabels, SortModeCount, state.sortMode);
-                UiWidgets::SwitchRow("Elo under name", &state.showPlayerElo);
-                bool blurBehind = state.blurBehind.load(std::memory_order_relaxed);
-                if (UiWidgets::SwitchRow("Blur the game behind it", &blurBehind, "Blurs the match and hides the game's HUD while the scoreboard is open, as the Wolper menu does.")) {
-                    state.blurBehind.store(blurBehind, std::memory_order_relaxed);
-                }
-                UiWidgets::EndSection();
-                ImGui::EndPopup();
-            }
-
-            if (beginPopup("##custCols", 340.0f)) {
-                const int tabIndex = ScoreboardLiveView::ActiveTab();
-                ScoreboardTab& tab = state.tabs[tabIndex];
-                UiWidgets::BeginSection(nullptr);
-                constexpr float kNameWidth = 170.0f;
-                UiWidgets::BeginRow("Tab name", nullptr, kNameWidth);
-                UiWidgets::TextField("##custTabName", "Tab name", tab.name, sizeof(tab.name), 0, kNameWidth);
-                UiWidgets::EndRow();
-                for (StatColumnConfig& col : tab.columns) {
-                    if (col.id == StatColumn::Elo && state.showPlayerElo) continue;
-                    const bool locked = col.id == StatColumn::Player;
-                    ImGui::PushID(static_cast<int>(col.id));
-                    if (locked) ImGui::BeginDisabled();
-                    UiWidgets::SwitchRow(ColumnLabel(col.id), &col.visible);
-                    if (locked) {
-                        ImGui::EndDisabled();
-                        col.visible = true;
-                    }
-                    ImGui::PopID();
-                }
-                if (UiWidgets::ActionRow("Reset column order", nullptr, UiWidgets::ButtonKind::Secondary)) {
-                    tab.columns = DefaultTabColumns(tabIndex);
-                }
-                UiWidgets::EndSection();
-
-                UiWidgets::BeginSection(nullptr);
-                UiWidgets::SwitchRow("Damage taken", &state.showDamageTaken, "Shown under Damage. Estimated from the game's per-life average.");
-                UiWidgets::SwitchRow("Self healing", &state.showSelfHealing,
-                                     "Shown under Healing. Counts the healing seen since "
-                                     "the scoreboard was turned on.");
-                UiWidgets::SwitchRow("Team totals", &state.showTeamTotals, "Shows a summary row for each team. Drag one on the scoreboard to put it above or below its team.");
-                UiWidgets::SwitchRow("Cauterize scale", &state.showCauterize, "Shows the current 0%–90% anti-healing scale in the bottom left of the footer.");
-                UiWidgets::EndSection();
-
-                // Adding or removing a tab moves the list, so `tab` is not used past
-                // here.
-                const int tabCount = static_cast<int>(state.tabs.size());
-                UiWidgets::BeginSection(nullptr);
-                ImGui::BeginDisabled(tabCount >= MaximumTabs);
-                if (UiWidgets::ActionRow("Add tab", "Starts as a copy of this one.", UiWidgets::ButtonKind::Secondary) && tabCount < MaximumTabs) {
-                    char name[TabNameCapacity];
-                    std::snprintf(name, sizeof(name), "Tab %d", tabCount + 1);
-                    const StatColumnList columns = tab.columns;
-                    state.tabs.push_back(MakeTab(name, columns));
-                    ScoreboardLiveView::SetActiveTab(tabCount);
-                }
-                ImGui::EndDisabled();
-                ImGui::BeginDisabled(tabCount <= 1);
-                if (UiWidgets::ActionRow("Remove this tab", nullptr, UiWidgets::ButtonKind::Danger) && tabCount > 1) {
-                    state.tabs.erase(state.tabs.begin() + tabIndex);
-                    ScoreboardLiveView::SetActiveTab(std::min(tabIndex, tabCount - 2));
-                }
-                ImGui::EndDisabled();
-                UiWidgets::EndSection();
-                ImGui::EndPopup();
-            }
-
-            if (beginPopup("##custShare", 440.0f)) {
-                if (!g_customize.shareEditing) {
-                    const std::string encoded = ScoreboardProduct::ShareCode::Encode(state);
-                    std::snprintf(g_customize.shareInput, sizeof(g_customize.shareInput), "%s", encoded.c_str());
-                    g_customize.shareInvalid = false;
-                }
-                UiWidgets::BeginSection(nullptr);
-                UiWidgets::BeginBlock();
-                UiWidgets::SubHeader("Share code");
-                const float copyW = UiWidgets::ButtonWidth("Copy");
-                const float fieldW = std::max(160.0f, ImGui::GetContentRegionAvail().x - copyW - 8.0f);
-                if (g_customize.shareInvalid) ImGui::PushStyleColor(ImGuiCol_Border, OverlayMenuTheme::Palette::Danger);
-                const bool edited = UiWidgets::TextField("##custShareCode", "WOLPER-SB-...", g_customize.shareInput, sizeof(g_customize.shareInput), ImGuiInputTextFlags_AutoSelectAll, fieldW);
-                if (g_customize.shareInvalid) ImGui::PopStyleColor();
-                g_customize.shareEditing = ImGui::IsItemActive();
-                if (edited) {
-                    if (ScoreboardProduct::ShareCode::Decode(g_customize.shareInput, state)) {
-                        g_customize.shareInvalid = false;
-                    } else {
-                        g_customize.shareInvalid = g_customize.shareInput[0] != '\0';
-                    }
-                }
-                ImGui::SameLine(0.0f, 8.0f);
-                if (UiWidgets::Button("Copy", ImVec2(copyW, 0.0f))) {
-                    const std::string encoded = ScoreboardProduct::ShareCode::Encode(state);
-                    std::snprintf(g_customize.shareInput, sizeof(g_customize.shareInput), "%s", encoded.c_str());
-                    ImGui::SetClipboardText(encoded.c_str());
-                    g_customize.shareInvalid = false;
-                }
-                UiWidgets::Caption("Copy your layout code or paste one from someone else.");
-                UiWidgets::EndBlock();
-                if (g_customize.shareInvalid) {
-                    UiWidgets::StatusLine(UiWidgets::Tone::Danger, "Enter a valid WOLPER-SB- code.");
-                }
-                UiWidgets::EndSection();
-                ImGui::EndPopup();
-            }
+            editorPopup("##custColors", fontSize * 28.0f, ThemeEditor);
+            editorPopup("##custSize", fontSize * 30.0f, SizeEditor);
+            editorPopup("##custCols", fontSize * 24.0f, TabsEditor);
+            editorPopup("##custShare", fontSize * 28.0f, ShareEditor);
         }
         ImGui::End();
         UiWidgets::PopHudStyle();
     }
+
     struct DraftCheater {
         std::string name;
         bool isAlly = false;
@@ -836,7 +769,7 @@ void BeginScoreboardCustomize() {
     g_customize.menuClosed = false;
     g_customize.drag = CustomizeDrag::None;
     g_customize.shareEditing = false;
-    g_customize.shareInvalid = false;
+    g_customize.shareError = nullptr;
     g_customize.active.store(true, std::memory_order_release);
 }
 
