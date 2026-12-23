@@ -1,7 +1,6 @@
 set(WOLPER_SCOREBOARD_UI_SOURCES
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/GameScoreboardCommands.cpp"
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/PlayerAvatars.cpp"
-    "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/ScoreboardEditor.cpp"
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/ScoreboardFormat.cpp"
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/ScoreboardLegacyProfileView.cpp"
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/ScoreboardLegacyView.cpp"
