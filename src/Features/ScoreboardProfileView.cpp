@@ -10,13 +10,13 @@
 #include <vector>
 
 #include "ext/imgui/imgui.h"
-#include "src/Features/PlayerAvatars.h"
 #include "src/Features/ScoreboardDataStore.h"
 #include "src/Features/ScoreboardFormat.h"
 #include "src/Features/ScoreboardLiveView.h"
 #include "src/Features/ScoreboardTheme.h"
 #include "src/Features/ScoreboardWidgets.h"
 #include "src/Overlay/OverlayMenuTheme.h"
+#include "src/Overlay/PlayerAvatars.h"
 #include "src/Overlay/UiColor.h"
 #include "src/ScoreboardState.h"
 #include "src/State/StreamerMode.h"
