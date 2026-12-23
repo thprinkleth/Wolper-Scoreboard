@@ -14,7 +14,7 @@ namespace ScoreboardEditor {
     inline constexpr const char* SortNames[ScoreboardProduct::SortModeCount] = {"None", "KDA", "Credits", "Damage", "Elo"};
     inline constexpr const char* NumberNames[ScoreboardProduct::NumberStyleCount] = {"115,658", "115.7k"};
 
-    inline constexpr const char* TeamTintHelp = "How strongly each row takes its team's color.";
+    inline constexpr const char* TeamTintHelp = "How strongly each row takes its team's colour.";
     inline constexpr const char* BlurHelp = "Blurs the match and hides the game's HUD while the scoreboard is open, as the Wolper menu does.";
     inline constexpr const char* CauterizeHelp = "Shows the current 0%-90% anti-healing scale at the left of the footer.";
 

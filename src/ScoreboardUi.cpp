@@ -87,7 +87,7 @@ namespace {
         UiWidgets::BeginDials(3);
         static constexpr UiWidgets::Segment kStyles[LayoutStyleCount] = {{"Current"}, {"Legacy", nullptr, true, "The scoreboard from version 5.0.0."}};
         int style = static_cast<int>(state.layoutStyle.load(std::memory_order_relaxed));
-        if (UiWidgets::DialChoice("scoreboardStyle", "Style", DrawStyleIcon, kStyles, LayoutStyleCount, &style, "Legacy is the scoreboard from version 5.0.0. Its columns and colors are fixed.")) state.layoutStyle.store(static_cast<LayoutStyle>(style), std::memory_order_relaxed);
+        if (UiWidgets::DialChoice("scoreboardStyle", "Style", DrawStyleIcon, kStyles, LayoutStyleCount, &style, "Legacy is the scoreboard from version 5.0.0. Its columns and colours are fixed.")) state.layoutStyle.store(static_cast<LayoutStyle>(style), std::memory_order_relaxed);
 
         ImGui::BeginDisabled(IsLegacy());
         UiWidgets::Segment themes[ThemePresetCount];
@@ -127,7 +127,7 @@ namespace {
         ImGui::EndDisabled();
         UiWidgets::EndRings();
 
-        UiWidgets::BeginRings("Colors");
+        UiWidgets::BeginRings("Colours");
         ImGui::BeginDisabled(legacy);
         ScoreboardEditor::CardColorRings();
         ScoreboardEditor::TeamColorRings();
@@ -243,7 +243,7 @@ namespace {
         const ImVec2 pasteMin = ImGui::GetItemRectMin();
         const ImVec2 pasteMax = ImGui::GetItemRectMax();
         ImGui::SameLine();
-        if (UiWidgets::HoldButton("##resetScoreboard", UiWidgets::Icon::Undo, 0.5f, "Hold to reset the size, place, columns and colors.")) ResetCustomization(state);
+        if (UiWidgets::HoldButton("##resetScoreboard", UiWidgets::Icon::Undo, 0.5f, "Hold to reset the size, place, columns and colours.")) ResetCustomization(state);
         ImGui::EndDisabled();
         ImGui::EndGroup();
         if (legacy && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) UiWidgets::Tooltip("Only the current style can be customized.");
@@ -279,6 +279,7 @@ namespace {
         const Preview preview = FitPreview(hasLive ? *live : ScoreboardLiveView::MockSnapshot(), ImVec2(stage, beside ? room : room * 0.7f));
         const float inset = std::floor((stage - preview.size.x) * 0.5f);
         UiWidgets::BeginRegion(ImVec2(origin.x + inset, origin.y), preview.size.x);
+        UiWidgets::KeepLit(ImVec2(origin.x + inset, origin.y), ImVec2(origin.x + inset + preview.size.x, origin.y + preview.size.y));
         if (!UiWidgets::ReadingForSearch()) RenderPreview(preview);
         const bool customize = PreviewCaption(hasLive ? "Current match" : "Preview", preview.size.x);
         float bottom = UiWidgets::EndRegion();
