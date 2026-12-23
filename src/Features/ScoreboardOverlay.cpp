@@ -28,6 +28,7 @@
 #include "src/Overlay/OverlayPlacement.h"
 #include "src/Overlay/UiColor.h"
 #include "src/Overlay/UiWidgets.h"
+#include "src/Runtime/ProductExtension.h"
 #include "src/ScoreboardShareCode.h"
 #include "src/ScoreboardState.h"
 #include "src/State/OverlayState.h"
@@ -549,6 +550,14 @@ namespace {
         draw->PopClipRect();
     }
 
+    // Goes back to the menu it was started from.
+    void EndCustomizing() {
+        g_customize.history.clear();
+        g_customize.active.store(false, std::memory_order_release);
+        g_customize.ended.store(true, std::memory_order_release);
+        ProductExtension::ReopenMenu();
+    }
+
     void DrawCustomizeControlBar(const ImVec2& panelMin, const ImVec2& panelMax) {
         const ImGuiViewport* viewport = ImGui::GetMainViewport();
         constexpr float kMargin = 12.0f;
@@ -595,16 +604,10 @@ namespace {
             ImGui::SameLine();
             if (UiWidgets::Button("Cancel")) {
                 RestoreSnapshot(state, g_customize.before);
-                g_customize.history.clear();
-                g_customize.active.store(false, std::memory_order_release);
-                g_customize.ended.store(true, std::memory_order_release);
+                EndCustomizing();
             }
             ImGui::SameLine();
-            if (UiWidgets::Button("Done", ImVec2(0.0f, 0.0f), UiWidgets::ButtonKind::Primary)) {
-                g_customize.history.clear();
-                g_customize.active.store(false, std::memory_order_release);
-                g_customize.ended.store(true, std::memory_order_release);
-            }
+            if (UiWidgets::Button("Done", ImVec2(0.0f, 0.0f), UiWidgets::ButtonKind::Primary)) EndCustomizing();
             g_customize.barSize = ImGui::GetWindowSize();
 
             const float fontSize = ImGui::GetFontSize();
