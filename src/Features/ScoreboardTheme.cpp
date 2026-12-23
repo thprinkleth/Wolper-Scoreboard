@@ -1,8 +1,8 @@
 #include "ScoreboardTheme.h"
 
 #include <algorithm>
-#include <iterator>
 
+#include "src/Overlay/OverlayMenuTheme.h"
 #include "src/Overlay/UiColor.h"
 
 namespace {
@@ -58,11 +58,7 @@ namespace ScoreboardTheme {
     }
 
     ImU32 Party(const int party) {
-        constexpr ImU32 colors[] = {
-            IM_COL32(108, 203, 255, 255), IM_COL32(236, 146, 84, 255), IM_COL32(190, 132, 255, 255), IM_COL32(82, 222, 178, 255), IM_COL32(255, 126, 191, 255), IM_COL32(130, 151, 255, 255),
-        };
-        if (party <= 0) return Muted();
-        return colors[static_cast<size_t>(party - 1) % std::size(colors)];
+        return party > 0 ? OverlayMenuTheme::Palette::Party(party) : Muted();
     }
 
     ImU32 Ping(const int ping) {

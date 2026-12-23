@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "src/Game/LobbyUpdates.h"
+
 namespace PlayerProfileClient {
     struct MarkDetails;
 }
@@ -21,29 +23,12 @@ namespace Scoreboard {
         int level = 0;
     };
 
-    // A player's entry in the draft lobby's updates. The server sends it for
-    // enemies too, though the lobby shows them only as "Enemy N".
-    struct LobbyDetails {
-        bool known = false;
-        int level = 0;
-        // PLAYER_RANKING and PLAYER_VARIANCE: a matchmaking rating and its
-        // uncertainty, by their names and values.
-        float rating = 0.0f;
-        float ratingVariance = 0.0f;
-        // Players who queued together share a group.
-        int groupId = 0;
-
-        bool HasRating() const {
-            return known && rating > 0.0f;
-        }
-    };
-
     struct PlayerEntry {
         std::string playerId;
         std::string name;
         // The level the game reports, or 0.
         int level = 0;
-        LobbyDetails lobby;
+        LobbyUpdates::Member lobby;
         // 1 and up for players who queued together, 0 when solo or unknown.
         int partyNumber = 0;
         std::string champion;
