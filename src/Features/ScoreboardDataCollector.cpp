@@ -10,6 +10,7 @@
 
 #include "src/Game/GameContext.h"
 #include "src/Game/LoadoutCatalogue.h"
+#include "src/Game/LobbyUpdates.h"
 #include "src/Features/ScoreboardDataStore.h"
 #include "src/Features/ScoreboardOverlay.h"
 #include "src/Features/ScoreboardCombatStats.h"
@@ -18,7 +19,6 @@
 #include "src/Overlay/ChampionPortraits.h"
 #include "src/Features/PlayerProfileClient.h"
 #include "src/Features/DraftRoster.h"
-#include "src/Features/LobbyUpdates.h"
 #include "src/Platform/ReadableMemory.h"
 #include "src/ScoreboardState.h"
 
@@ -416,7 +416,7 @@ void CollectScoreboardData() {
         // The draft's lobby details stay known for its match. The game only
         // replicates a placeholder level for other players, so the lobby's
         // level counts unless the game knows a higher one.
-        entry.lobby = LobbyUpdates::Details(repInfo->r_nPlayerId).value_or(Scoreboard::LobbyDetails{});
+        entry.lobby = LobbyUpdates::Details(repInfo->r_nPlayerId).value_or(LobbyUpdates::Member{});
         entry.level = std::max(repInfo->r_nLevel, entry.lobby.level);
         entry.kills = ScoreValue(repInfo, ESCORE_TYPE::STYPE_KILLS);
         entry.deaths = ScoreValue(repInfo, ESCORE_TYPE::STYPE_DEATHS);

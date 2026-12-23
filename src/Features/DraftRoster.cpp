@@ -10,11 +10,11 @@
 
 #include "src/Features/DraftLobby.h"
 #include "src/Features/DraftPicks.h"
-#include "src/Features/LobbyUpdates.h"
 #include "src/Features/PlayerProfileClient.h"
 #include "src/Features/ScoreboardFormat.h"
 #include "src/Features/ScoreboardMute.h"
 #include "src/Game/GameContext.h"
+#include "src/Game/LobbyUpdates.h"
 
 namespace {
     struct Roster {
@@ -61,12 +61,12 @@ namespace {
 
             Scoreboard::PlayerEntry entry;
             if (!isBot) {
-                const std::optional<Scoreboard::LobbyDetails> lobby = LobbyUpdates::Details(playerId);
+                const std::optional<LobbyUpdates::Member> lobby = LobbyUpdates::Details(playerId);
                 // The game's members can still be the ended lobby's for a
                 // moment after the new lobby update.
                 if (!lobby && lobbyId != 0) continue;
                 entry.playerId = std::to_string(playerId);
-                entry.lobby = lobby.value_or(Scoreboard::LobbyDetails{});
+                entry.lobby = lobby.value_or(LobbyUpdates::Member{});
                 entry.level = entry.lobby.level;
             }
             entry.name = ScoreboardFormat::Utf8(resolvedName, "Unknown");

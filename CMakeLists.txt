@@ -27,7 +27,6 @@ set(WOLPER_SCOREBOARD_SENSITIVE_SOURCES
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/DraftRoster.cpp"
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/LobbyRoster.cpp"
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/LobbyTeamLabel.cpp"
-    "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/LobbyUpdates.cpp"
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/PlayerProfileClient.cpp"
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/ScoreboardDataCollector.cpp"
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/ScoreboardDataStore.cpp"
@@ -38,7 +37,6 @@ set(WOLPER_SCOREBOARD_SENSITIVE_NAMES
     DraftRoster
     LobbyRoster
     LobbyTeamLabel
-    LobbyUpdates
     PlayerProfileClient
     ScoreboardDataCollector
     ScoreboardDataStore

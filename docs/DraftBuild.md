@@ -16,8 +16,8 @@ Only picks the game shows for the player's own team are read
 player's pick is read; name matching still groups the roster but never decides
 whether a pick is shown.
 
-The cold draft, lobby, collection and API sources (along with the shared
-`MatchMessages.cpp`) are built through the Arkari obfuscation toolchain with
-control-flow flattening and constant encryption when `WOLPER_OBFUSCATE` is
-enabled. Every scoreboard link regenerates its PDB so old debug data cannot
-carry over from a previous build.
+The cold draft, collection and API sources (along with the shared
+`MatchMessages.cpp` and `LobbyUpdates.cpp`) are built through the Arkari
+obfuscation toolchain with control-flow flattening and constant encryption when
+`WOLPER_OBFUSCATE` is enabled. Every scoreboard link regenerates its PDB so old
+debug data cannot carry over from a previous build.
