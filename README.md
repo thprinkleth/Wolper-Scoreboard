@@ -7,8 +7,7 @@ opens. Its menu page also exposes the toggle and hold binds. See the
 
 Scoreboard is a product of [Wolper](https://github.com/thprinkleth/Wolper), at
 `runtime/products/scoreboard` there. Its settings are kept in
-`%APPDATA%\Wolper\scoreboard.json`. A private variant, Extra, is kept in a
-repository of its own and is not part of this one.
+`%APPDATA%\Wolper\scoreboard.json`.
 
 ## License
 

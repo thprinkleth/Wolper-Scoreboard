@@ -130,8 +130,8 @@ namespace ScoreboardProduct {
     inline constexpr bool DefaultEnabled = true;
     inline constexpr bool DefaultBlurBehind = false;
 
-    // Draft builds open the scoreboard during the draft, with non-cheater
-    // enemies redacted (WOLPER_SCOREBOARD_DRAFT_REDACT_ENEMIES).
+    // Draft builds open the scoreboard during the draft, public ones with
+    // non-cheater enemies redacted.
     inline constexpr bool EnableInDraft = WOLPER_SCOREBOARD_DRAFT != 0;
     inline constexpr bool RedactDraftEnemies = WOLPER_SCOREBOARD_DRAFT_REDACT_ENEMIES != 0;
 
