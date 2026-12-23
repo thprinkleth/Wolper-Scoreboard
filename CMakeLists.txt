@@ -20,8 +20,7 @@ set(WOLPER_SCOREBOARD_UI_SOURCES
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/ScoreboardUi.cpp")
 # Cold draft, lobby, collection and API sources build through Arkari when
 # WOLPER_OBFUSCATE is ON, with control-flow flattening and constant encryption.
-# The scoreboard opens during draft with non-cheater enemies redacted. See
-# docs/DraftBuild.md.
+# The scoreboard opens during draft: see docs/DraftBuild.md.
 set(WOLPER_SCOREBOARD_SENSITIVE_SOURCES
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/DraftLobby.cpp"
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/Features/DraftPicks.cpp"
@@ -47,14 +46,21 @@ set(WOLPER_SCOREBOARD_SENSITIVE_NAMES
 set(WOLPER_SCOREBOARD_COMPOSITION_SOURCE
     "${WOLPER_RUNTIME_ROOT}/products/scoreboard/src/ScoreboardProductComposition.cpp")
 
-set(WOLPER_SCOREBOARD_STANDARD_DEFINITIONS
-    WOLPER_SCOREBOARD_DRAFT=1
-    WOLPER_SCOREBOARD_DRAFT_REDACT_ENEMIES=1)
+# Only an internal build shows who the enemies are during the draft.
+if(WOLPER_INTERNAL_BUILD)
+    set(WOLPER_SCOREBOARD_STANDARD_DEFINITIONS
+        WOLPER_SCOREBOARD_DRAFT=1
+        WOLPER_SCOREBOARD_DRAFT_REDACT_ENEMIES=0)
+else()
+    set(WOLPER_SCOREBOARD_STANDARD_DEFINITIONS
+        WOLPER_SCOREBOARD_DRAFT=1
+        WOLPER_SCOREBOARD_DRAFT_REDACT_ENEMIES=1)
+endif()
 
-# The Extra variant lives in a private repository checked out at extra/. An
-# internal build that has it puts Extra in the all-in-one in place of this one.
-set(WOLPER_SCOREBOARD_EXTRA_MANIFEST "${WOLPER_RUNTIME_ROOT}/products/scoreboard/extra/Extra.cmake")
-if(WOLPER_INTERNAL_BUILD AND EXISTS "${WOLPER_SCOREBOARD_EXTRA_MANIFEST}")
+# local/ can hold build steps of one's own for internal builds, which then also
+# say what goes into the all-in-one.
+set(WOLPER_SCOREBOARD_LOCAL_MANIFEST "${WOLPER_RUNTIME_ROOT}/products/scoreboard/local/Local.cmake")
+if(WOLPER_INTERNAL_BUILD AND EXISTS "${WOLPER_SCOREBOARD_LOCAL_MANIFEST}")
     set(WOLPER_SCOREBOARD_STANDARD_ALL_IN_ONE)
 else()
     set(WOLPER_SCOREBOARD_STANDARD_ALL_IN_ONE ALL_IN_ONE)
@@ -67,7 +73,6 @@ wolper_add_obfuscated_lib(WolperScoreboardSensitive
     CONSTENC ${WOLPER_SCOREBOARD_SENSITIVE_NAMES}
     FLATTEN ${WOLPER_SCOREBOARD_SENSITIVE_NAMES})
 
-# Both variants are one product and share its version.
 set(WOLPER_SCOREBOARD_VERSION 5.3.0)
 
 wolper_add_product(
@@ -83,12 +88,13 @@ wolper_add_product(
         "${WOLPER_RUNTIME_ROOT}/products/scoreboard"
     EXTRA_LIBRARIES advapi32 WolperScoreboardSensitive WolperUpkTool)
 
-if(WOLPER_INTERNAL_BUILD AND EXISTS "${WOLPER_SCOREBOARD_EXTRA_MANIFEST}")
-    include("${WOLPER_SCOREBOARD_EXTRA_MANIFEST}")
-    wolper_scoreboard_add_extra()
+set(WOLPER_SCOREBOARD_TARGETS WolperScoreboard)
+if(WOLPER_INTERNAL_BUILD AND EXISTS "${WOLPER_SCOREBOARD_LOCAL_MANIFEST}")
+    include("${WOLPER_SCOREBOARD_LOCAL_MANIFEST}")
+    wolper_scoreboard_add_local()
 endif()
 
-foreach(WOLPER_SCOREBOARD_TARGET WolperScoreboard WolperScoreboardExtra)
+foreach(WOLPER_SCOREBOARD_TARGET IN LISTS WOLPER_SCOREBOARD_TARGETS)
     if(TARGET ${WOLPER_SCOREBOARD_TARGET})
         # MSVC can retain removed sources in a reused PDB, even without incremental linking.
         add_custom_command(TARGET ${WOLPER_SCOREBOARD_TARGET} PRE_LINK

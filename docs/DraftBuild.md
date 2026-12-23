@@ -1,14 +1,15 @@
 # Draft scoreboard
 
-The scoreboard compiles with `WOLPER_SCOREBOARD_DRAFT=1` and
-`WOLPER_SCOREBOARD_DRAFT_REDACT_ENEMIES=1`. It opens during the draft, shows
-teammates and their picks, and prefetches the lobby from Tempest Stats.
+The scoreboard compiles with `WOLPER_SCOREBOARD_DRAFT=1`. It opens during the
+draft, shows teammates and their picks, and prefetches the lobby from Tempest
+Stats. A draft alert banner tells the player whenever any lobby member is
+flagged as a cheater there.
 
-Enemies who are not flagged as cheaters are redacted before the snapshot
-reaches the UI: they show only as "Redacted", with no name, stats, ELO, party
-or profile click. Enemies flagged as cheaters by Tempest Stats are shown in
-full except for their picks, and a draft alert banner tells the player whenever
-any lobby member is flagged.
+A public build (`WOLPER_SCOREBOARD_DRAFT_REDACT_ENEMIES=1`) redacts enemies who
+are not flagged as cheaters before the snapshot reaches the UI: they show only
+as "Redacted", with no name, stats, ELO, party or profile click. Flagged ones
+are shown in full except for their picks. An internal build
+(`WOLPER_INTERNAL_BUILD`) sets it to 0 and shows every enemy that way.
 
 Only picks the game shows for the player's own team are read
 (`DraftPicks.cpp`). When the game cannot say who is an ally, only the local
