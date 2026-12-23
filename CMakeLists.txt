@@ -71,7 +71,7 @@ wolper_add_obfuscated_lib(WolperScoreboardSensitive
     CONSTENC ${WOLPER_SCOREBOARD_SENSITIVE_NAMES}
     FLATTEN ${WOLPER_SCOREBOARD_SENSITIVE_NAMES})
 
-set(WOLPER_SCOREBOARD_VERSION 5.3.0)
+set(WOLPER_SCOREBOARD_VERSION 5.4.0)
 
 wolper_add_product(
     TARGET WolperScoreboard OUTPUT WolperScoreboard
