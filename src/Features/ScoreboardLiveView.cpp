@@ -2339,7 +2339,7 @@ namespace {
             UiWidgets::RingSwitch("Average Elo", &state.showTeamAvgElo, "Beside each team's name.");
             UiWidgets::RingSwitch("Team totals", &state.showTeamTotals, "A summary row for each team. Drag one on the scoreboard to put it above or below its team.");
             UiWidgets::EndRings();
-            UiWidgets::BeginRings("Colors");
+            UiWidgets::BeginRings("Colours");
             ScoreboardEditor::TeamColorRings();
             UiWidgets::EndRings();
             ScoreboardEditor::EndGroups();

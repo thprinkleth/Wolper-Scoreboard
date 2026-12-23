@@ -55,11 +55,11 @@ namespace ScoreboardEditor {
     }
 
     void NumberRings() {
-        UiWidgets::RingSwitch("Colored numbers", &state.colors.colorizeStats, "Gives kills, deaths, damage, shielding and healing a color each.");
+        UiWidgets::RingSwitch("Coloured numbers", &state.colors.colorizeStats, "Gives kills, deaths, damage, shielding and healing a colour each.");
         UiWidgets::RingSwitch("Mark the best", &state.highlightBest, "Marks the highest number of the match in each column.");
         ImGui::Indent(UiWidgets::RingIndent());
         ImGui::BeginDisabled(!state.highlightBest);
-        ColorRing("Color of the best", state.colors.bestStatColor);
+        ColorRing("Colour of the best", state.colors.bestStatColor);
         ImGui::EndDisabled();
         ImGui::Unindent(UiWidgets::RingIndent());
     }

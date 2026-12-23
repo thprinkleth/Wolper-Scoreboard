@@ -371,7 +371,7 @@ namespace {
 
         static constexpr const char* kSizes[ScaleModeCount] = {"Fits the screen", "As set above"};
         ScoreboardEditor::WordChoice("Size", kSizes, state.scaleMode);
-        static constexpr const char* kPlaces[] = {"Top", "Center", "Bottom"};
+        static constexpr const char* kPlaces[] = {"Top", "Centre", "Bottom"};
         int place = state.position.y < 0.38f ? 0 : (state.position.y > 0.62f ? 2 : 1);
         if (ScoreboardEditor::WordChoice("Place on screen", kPlaces, place)) {
             state.position.x = 0.5f;
@@ -569,7 +569,7 @@ namespace {
                 g_customize.popupBtnMax = ImGui::GetItemRectMax();
                 ImGui::OpenPopup(popupId);
             };
-            if (UiWidgets::Button("Theme & colors")) openBarPopup("##custColors");
+            if (UiWidgets::Button("Theme & colours")) openBarPopup("##custColors");
             ImGui::SameLine();
             if (UiWidgets::Button("Size & layout")) openBarPopup("##custSize");
             ImGui::SameLine();
