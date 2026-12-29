@@ -257,7 +257,21 @@ namespace {
         KdaCell(match.kills, match.deaths, match.assists, kHistoryPortraitSize);
         NumberCell(ScoreboardTheme::Damage, ScoreboardFormat::Compact(match.damage).c_str(), kHistoryPortraitSize);
         NumberCell(ScoreboardTheme::Neutral, ScoreboardFormat::Duration(match.durationSeconds).c_str(), kHistoryPortraitSize);
-        if (hovered && !match.date.empty()) UiWidgets::Tooltip(match.date.c_str());
+        if (hovered) {
+            // With the columns a narrow panel has no room for.
+            std::string details = match.date;
+            const auto addHidden = [&details](const int column, const char* label, const char* value) {
+                if (ImGui::TableGetColumnFlags(column) & ImGuiTableColumnFlags_IsEnabled) return;
+                if (!details.empty()) details += '\n';
+                details += std::string(label) + ' ' + value;
+            };
+            Text kda;
+            std::snprintf(kda.value, sizeof(kda.value), "%d / %d / %d", match.kills, match.deaths, match.assists);
+            addHidden(2, "K/D/A", kda.c_str());
+            addHidden(3, "Damage", ScoreboardFormat::Compact(match.damage).c_str());
+            addHidden(4, "Time", ScoreboardFormat::Duration(match.durationSeconds).c_str());
+            UiWidgets::Tooltip(details.c_str());
+        }
 
         ImGui::TableNextRow(ImGuiTableRowFlags_None, kHistoryRowSpacing);
         return clicked;
@@ -485,18 +499,23 @@ namespace ScoreboardLegacyProfileView {
             return;
         }
 
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, kHistoryVerticalPad));
+        // Without room for all columns the time goes first, then the damage, then the K/D/A. The limits
+        // hold every header and a K/D/A of two-digit numbers.
+        const float width = ImGui::GetContentRegionAvail().x;
+        const bool narrow = width < 225.0f;
+        const auto shownFrom = [width](const float minimum) { return width < minimum ? ImGuiTableColumnFlags_Disabled : ImGuiTableColumnFlags_None; };
+        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(narrow ? 3.0f : 10.0f, kHistoryVerticalPad));
         constexpr ImGuiTableFlags flags = ImGuiTableFlags_NoBordersInBody | ImGuiTableFlags_ScrollY | ImGuiTableFlags_PadOuterX;
         const float height = std::max(120.0f, ImGui::GetContentRegionAvail().y);
         if (ImGui::BeginTable("##playerHistory", 5, flags, ImVec2(0.0f, height))) {
-            ImGui::TableSetupColumn("CHAMP", ImGuiTableColumnFlags_WidthFixed, 52.0f);
+            ImGui::TableSetupColumn("CHAMP", ImGuiTableColumnFlags_WidthFixed, narrow ? kHistoryPortraitSize : 52.0f);
             ImGui::TableSetupColumn("SCORE", ImGuiTableColumnFlags_WidthStretch, 0.80f);
-            ImGui::TableSetupColumn("K/D/A", ImGuiTableColumnFlags_WidthStretch, 1.15f);
-            ImGui::TableSetupColumn("DMG", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-            ImGui::TableSetupColumn("TIME", ImGuiTableColumnFlags_WidthStretch, 0.85f);
+            ImGui::TableSetupColumn("K/D/A", ImGuiTableColumnFlags_WidthStretch | shownFrom(155.0f), 1.15f);
+            ImGui::TableSetupColumn("DMG", ImGuiTableColumnFlags_WidthStretch | shownFrom(300.0f), 1.0f);
+            ImGui::TableSetupColumn("TIME", ImGuiTableColumnFlags_WidthStretch | shownFrom(367.0f), 0.85f);
             ImGui::TableSetupScrollFreeze(0, 1);
             ImGui::TableNextRow();
-            HeaderCell("CHAMP", false);
+            HeaderCell(narrow ? "" : "CHAMP", false);
             HeaderCell("SCORE", true);
             HeaderCell("K / D / A", true);
             HeaderCell("DAMAGE", true);
