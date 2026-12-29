@@ -506,9 +506,12 @@ namespace ScoreboardLegacyProfileView {
         const bool narrow = width < 225.0f;
         const auto shownFrom = [width](const float minimum) { return width < minimum ? ImGuiTableColumnFlags_Disabled : ImGuiTableColumnFlags_None; };
         ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(narrow ? 3.0f : 10.0f, kHistoryVerticalPad));
+        ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 0.0f);
         constexpr ImGuiTableFlags flags = ImGuiTableFlags_NoBordersInBody | ImGuiTableFlags_ScrollY | ImGuiTableFlags_PadOuterX;
         const float height = std::max(120.0f, ImGui::GetContentRegionAvail().y);
+        UiWidgets::PrepareSmoothScroll("##playerHistory", kHistoryRowPitch);
         if (ImGui::BeginTable("##playerHistory", 5, flags, ImVec2(0.0f, height))) {
+            UiWidgets::FinishSmoothScroll();
             ImGui::TableSetupColumn("CHAMP", ImGuiTableColumnFlags_WidthFixed, narrow ? kHistoryPortraitSize : 52.0f);
             ImGui::TableSetupColumn("SCORE", ImGuiTableColumnFlags_WidthStretch, 0.80f);
             ImGui::TableSetupColumn("K/D/A", ImGuiTableColumnFlags_WidthStretch | shownFrom(155.0f), 1.15f);
@@ -521,6 +524,7 @@ namespace ScoreboardLegacyProfileView {
             HeaderCell("K / D / A", true);
             HeaderCell("DAMAGE", true);
             HeaderCell("TIME", true);
+            const int firstRowVertex = ImGui::GetWindowDrawList()->VtxBuffer.Size;
 
             ImGuiListClipper clipper;
             clipper.Begin(static_cast<int>(snapshot.matches.size()), kHistoryRowPitch);
@@ -536,9 +540,10 @@ namespace ScoreboardLegacyProfileView {
                     }
                 }
             }
+            UiWidgets::RowScrollAffordance(ImGui::GetTextLineHeight() + kHistoryVerticalPad * 2.0f, firstRowVertex);
             ImGui::EndTable();
         }
-        ImGui::PopStyleVar();
+        ImGui::PopStyleVar(2);
     }
 
     void DrawMatchDetail(const Snapshot& snapshot, const float width) {

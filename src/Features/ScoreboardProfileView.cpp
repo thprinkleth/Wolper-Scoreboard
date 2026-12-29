@@ -18,6 +18,7 @@
 #include "src/Overlay/OverlayMenuTheme.h"
 #include "src/Overlay/PlayerAvatars.h"
 #include "src/Overlay/UiColor.h"
+#include "src/Overlay/UiWidgets.h"
 #include "src/ScoreboardState.h"
 #include "src/State/StreamerMode.h"
 
@@ -752,9 +753,10 @@ namespace ScoreboardProfileView {
             ImGui::SetCursorScreenPos(ImVec2(card.min.x, bodyTop));
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
-            ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, S(6.0f));
-            ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, IM_COL32(0, 0, 0, 0));
-            if (ImGui::BeginChild("##historyRows", ImVec2(card.Width(), footerTop - bodyTop), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground)) {
+            UiWidgets::PrepareSmoothScroll("##historyRows", rowHeight);
+            const bool visible = ImGui::BeginChild("##historyRows", ImVec2(card.Width(), footerTop - bodyTop), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
+            UiWidgets::FinishSmoothScroll();
+            if (visible) {
                 const float width = ImGui::GetContentRegionAvail().x;
                 const float originY = ImGui::GetCursorScreenPos().y;
                 ImGuiListClipper clipper;
@@ -773,10 +775,10 @@ namespace ScoreboardProfileView {
                 }
                 ImGui::SetCursorScreenPos(ImVec2(card.min.x, originY + rowHeight * static_cast<float>(snapshot.matches.size())));
                 ImGui::Dummy(ImVec2(width, 0.0f));
+                UiWidgets::RowScrollAffordance();
             }
             ImGui::EndChild();
-            ImGui::PopStyleColor();
-            ImGui::PopStyleVar(3);
+            ImGui::PopStyleVar(2);
         }
 
         OutlineCard(card);
