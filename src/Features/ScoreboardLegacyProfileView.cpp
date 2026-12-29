@@ -34,7 +34,8 @@ namespace {
     constexpr float kHistoryPortraitSize = 24.0f;
     constexpr float kHistoryVerticalPad = 3.5f;
     constexpr float kHistoryRowHeight = kHistoryPortraitSize + kHistoryVerticalPad * 2.0f;
-    constexpr float kHistoryRowSpacing = 3.0f;
+    // An empty table row is never lower than its padding.
+    constexpr float kHistoryRowSpacing = kHistoryVerticalPad * 2.0f;
     constexpr float kHistoryRowPitch = kHistoryRowHeight + kHistoryRowSpacing;
 
     void DrawError(const char* headline, const std::string& detail, const char* retryLabel, void (*retry)()) {
