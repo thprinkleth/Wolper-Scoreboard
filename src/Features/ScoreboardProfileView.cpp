@@ -384,21 +384,26 @@ namespace {
         return TileHeight() * static_cast<float>((kTileCount + 1) / 2);
     }
 
+    // Long text, such as "Grandmaster" or the K / D / A totals, shrinks to fit a narrow tile.
+    float FittedSize(const float size, const float width, const float room) {
+        return width > room ? std::max(size * 0.75f, size * room / width) : size;
+    }
+
     // A small label over a big value, with a detail line under it.
     void DrawTile(const Card& card, const ImVec2& minimum, const ImVec2& maximum, const Tile& tile) {
         ImGui::PushClipRect(minimum, maximum, true);
         const float x = minimum.x;
+        const float room = maximum.x - x;
         float y = minimum.y + S(8.0f);
         PutText(Regular(), S(kLabelFontSize), ImVec2(x, y), card.palette.textMuted, tile.label);
         y += S(kLabelFontSize) + S(3.0f);
-        PutText(Strong(), S(kTileValueSize), ImVec2(x, y), tile.value.color, tile.value.text.c_str());
-        y += S(kTileValueSize) + S(2.0f);
+        const float valueSize = S(kTileValueSize);
+        const float fittedValue = FittedSize(valueSize, TextWidth(Strong(), valueSize, tile.value.text.c_str()), room);
+        PutText(Strong(), fittedValue, ImVec2(x, y + (valueSize - fittedValue) * 0.5f), tile.value.color, tile.value.text.c_str());
+        y += valueSize + S(2.0f);
         if (!tile.detail.empty()) {
-            // A long detail, such as the K / D / A totals, shrinks to fit a narrow tile.
             const float size = S(kSmallFontSize - 0.5f);
-            const float width = RunsWidth(tile.detail, size);
-            const float fitted = width > maximum.x - x ? std::max(size * 0.75f, size * (maximum.x - x) / width) : size;
-            DrawRuns(x, y + size * 0.5f, tile.detail, fitted);
+            DrawRuns(x, y + size * 0.5f, tile.detail, FittedSize(size, RunsWidth(tile.detail, size), room));
         }
         ImGui::PopClipRect();
     }

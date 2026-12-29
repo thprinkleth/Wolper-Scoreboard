@@ -43,6 +43,12 @@ namespace {
         if (UiWidgets::Button(retryLabel)) retry();
     }
 
+    void WrappedNote(const char* text) {
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("%s", text);
+        ImGui::PopTextWrapPos();
+    }
+
     void SectionLabel(const char* title) {
         ImGui::Dummy(ImVec2(0.0f, 7.0f));
         ImGui::TextColored(ScoreboardTheme::MutedText, "%s", title);
@@ -68,15 +74,27 @@ namespace {
     void DrawProfileFacts(const Profile& profile) {
         constexpr float gap = 8.0f;
         const float bubbleWidth = std::max(1.0f, (ImGui::GetContentRegionAvail().x - gap) * 0.5f);
-
-        Bubble("REGION", OrDash(profile.region), bubbleWidth, ScoreboardTheme::Region);
-        ImGui::SameLine(0.0f, gap);
-        Bubble("PLATFORM", OrDash(profile.platform), bubbleWidth, ScoreboardTheme::Platform);
         Text hours;
         std::snprintf(hours.value, sizeof(hours.value), "%d h", profile.hoursPlayed);
-        Bubble("CREATED", OrDash(profile.createdDate), bubbleWidth, ScoreboardTheme::Neutral);
-        ImGui::SameLine(0.0f, gap);
-        Bubble("HOURS PLAYED", hours.c_str(), bubbleWidth, ScoreboardTheme::Neutral);
+
+        // Half a narrow panel is too small for the longest label, so there each fact takes a whole row,
+        // set closer so that all of them still fit the panel's height.
+        constexpr const char* hoursLabel = "HOURS PLAYED";
+        const bool narrow = ImGui::CalcTextSize(hoursLabel).x + 21.0f > bubbleWidth;
+        if (narrow) {
+            ImGui::PushStyleVarY(ImGuiStyleVar_ItemSpacing, 5.0f);
+            MetricBubble("REGION", OrDash(profile.region), ScoreboardTheme::Region);
+            MetricBubble("PLATFORM", OrDash(profile.platform), ScoreboardTheme::Platform);
+            MetricBubble("CREATED", OrDash(profile.createdDate), ScoreboardTheme::Neutral);
+            MetricBubble(hoursLabel, hours.c_str(), ScoreboardTheme::Neutral);
+        } else {
+            Bubble("REGION", OrDash(profile.region), bubbleWidth, ScoreboardTheme::Region);
+            ImGui::SameLine(0.0f, gap);
+            Bubble("PLATFORM", OrDash(profile.platform), bubbleWidth, ScoreboardTheme::Platform);
+            Bubble("CREATED", OrDash(profile.createdDate), bubbleWidth, ScoreboardTheme::Neutral);
+            ImGui::SameLine(0.0f, gap);
+            Bubble(hoursLabel, hours.c_str(), bubbleWidth, ScoreboardTheme::Neutral);
+        }
 
         SectionLabel("OVERALL");
         WinRateMetric("WIN RATE", profile.wins, profile.losses);
@@ -87,6 +105,7 @@ namespace {
         const std::string rankLabel = rank.name + " (" + std::to_string(std::max(0, profile.rankPoints)) + " TP)";
         MetricBubble("RANK", rankLabel.c_str(), rank.color);
         if (profile.hasRankRecord) WinRateMetric("WIN RATE", profile.rankWins, profile.rankLosses);
+        if (narrow) ImGui::PopStyleVar();
     }
 
     // Where the level badge leaves room for the name and the id.
@@ -246,13 +265,19 @@ namespace {
 
     void DrawHistoryHeading(const Snapshot& snapshot) {
         ImGui::TextColored(ScoreboardTheme::TitleText, "RECENT MATCHES");
-        ImGui::SameLine();
+        const auto besideIfItFits = [](const ImVec4& color, const char* text) {
+            ImGui::SameLine();
+            if (ImGui::CalcTextSize(text).x > ImGui::GetContentRegionAvail().x) ImGui::NewLine();
+            ImGui::TextColored(color, "%s", text);
+        };
         if (snapshot.state == FetchState::LoadingProfile) {
-            ImGui::TextDisabled("Loading matches...");
+            besideIfItFits(ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), "Loading matches...");
         } else if (snapshot.state == FetchState::Ready && !snapshot.matches.empty()) {
             const int wins = static_cast<int>(std::count_if(snapshot.matches.begin(), snapshot.matches.end(), [](const Match& match) { return match.won; }));
             const int losses = static_cast<int>(snapshot.matches.size()) - wins;
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ScoreboardTheme::WinRate(wins, losses)), "%d W / %d L  (%s)", wins, losses, ScoreboardFormat::WinRate(wins, losses).c_str());
+            Text record;
+            std::snprintf(record.value, sizeof(record.value), "%d W / %d L  (%s)", wins, losses, ScoreboardFormat::WinRate(wins, losses).c_str());
+            besideIfItFits(ImGui::ColorConvertU32ToFloat4(ScoreboardTheme::WinRate(wins, losses)), record.c_str());
         }
         Attribution();
         ImGui::Spacing();
@@ -431,7 +456,7 @@ namespace ScoreboardLegacyProfileView {
         ImGui::Spacing();
 
         if (snapshot.hasProfile) {
-            if (snapshot.profile.privateProfile) ImGui::TextDisabled("This profile is private.");
+            if (snapshot.profile.privateProfile) WrappedNote("This profile is private.");
             DrawProfileFacts(snapshot.profile);
             return;
         }
@@ -440,7 +465,7 @@ namespace ScoreboardLegacyProfileView {
         if (snapshot.state == FetchState::Failed) {
             DrawError("Could not load this profile.", snapshot.error, "Retry profile##stats", PlayerProfileClient::Retry);
         } else {
-            ImGui::TextDisabled("Fetching profile information...");
+            WrappedNote("Fetching profile information...");
         }
     }
 
@@ -452,11 +477,11 @@ namespace ScoreboardLegacyProfileView {
             return;
         }
         if (!snapshot.hasProfile || snapshot.state == FetchState::LoadingProfile) {
-            ImGui::TextDisabled("Fetching match history...");
+            WrappedNote("Fetching match history...");
             return;
         }
         if (snapshot.matches.empty()) {
-            ImGui::TextDisabled("No match history is available for this player.");
+            WrappedNote("No match history is available for this player.");
             return;
         }
 

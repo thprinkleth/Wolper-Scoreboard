@@ -164,29 +164,31 @@ namespace ScoreboardLegacyWidgets {
         draw->AddText(ImVec2(minimum.x + 11.0f, minimum.y + 7.0f), ScoreboardTheme::Muted(), label);
 
         const ImVec4 clip(minimum.x + 11.0f, minimum.y + 24.0f, maximum.x - 10.0f, maximum.y - 5.0f);
-        draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(minimum.x + 11.0f, minimum.y + 26.0f), valueColor, value, nullptr, 0.0f, &clip);
+        const float shrink = std::clamp((clip.z - clip.x) / ImGui::CalcTextSize(value).x, 0.75f, 1.0f);
+        draw->AddText(ImGui::GetFont(), ImGui::GetFontSize() * shrink, ImVec2(minimum.x + 11.0f, minimum.y + 26.0f), valueColor, value, nullptr, 0.0f, &clip);
         ImGui::Dummy(ImVec2(width, height));
     }
 
     void MetricBubble(const char* label, const char* value, const ImU32 valueColor) {
+        const float width = ImGui::GetContentRegionAvail().x;
+        const float valueWidth = ImGui::CalcTextSize(value).x;
+        // A narrow panel has no room beside the label, so the value goes under it.
+        if (ImGui::CalcTextSize(label).x + valueWidth + 38.0f > width) {
+            Bubble(label, value, width, valueColor);
+            return;
+        }
+
         constexpr float height = 40.0f;
         constexpr float rounding = 9.0f;
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImVec2 minimum = ImGui::GetCursorScreenPos();
-        const float width = ImGui::GetContentRegionAvail().x;
         const ImVec2 maximum(minimum.x + width, minimum.y + height);
         draw->AddRectFilled(minimum, maximum, ScoreboardTheme::BubbleFill, rounding);
         draw->AddRect(minimum, maximum, WithAlpha(valueColor, 72), rounding, 0, 1.0f);
 
         const float textY = minimum.y + (height - ImGui::GetTextLineHeight()) * 0.5f;
         draw->AddText(ImVec2(minimum.x + 12.0f, textY), ScoreboardTheme::Muted(), label);
-
-        // The value is right-aligned but never allowed to overlap the label.
-        const float clipMaxX = maximum.x - 10.0f;
-        const float clipMinX = std::min(minimum.x + ImGui::CalcTextSize(label).x + 26.0f, clipMaxX);
-        const float valueX = std::max(clipMinX, maximum.x - ImGui::CalcTextSize(value).x - 12.0f);
-        const ImVec4 clip(clipMinX, minimum.y + 4.0f, clipMaxX, maximum.y - 4.0f);
-        draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(valueX, textY), valueColor, value, nullptr, 0.0f, &clip);
+        draw->AddText(ImVec2(maximum.x - valueWidth - 12.0f, textY), valueColor, value);
         ImGui::Dummy(ImVec2(width, height));
     }
 
