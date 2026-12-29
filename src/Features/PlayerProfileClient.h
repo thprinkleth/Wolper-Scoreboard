@@ -172,6 +172,8 @@ namespace PlayerProfileClient {
         int kills = -1;
         int deaths = -1;
         int assists = -1;
+        // As in Profile.
+        int rankTier = 0;
         std::string platform;
         bool cheater = false;
         bool privateProfile = false;

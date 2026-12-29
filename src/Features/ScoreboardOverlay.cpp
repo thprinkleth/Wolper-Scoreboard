@@ -327,6 +327,8 @@ namespace {
         switch (col) {
             case StatColumn::Elo:
                 return "Elo";
+            case StatColumn::Rank:
+                return "Rank";
             case StatColumn::Talent:
                 return "Talent";
             case StatColumn::Credits:

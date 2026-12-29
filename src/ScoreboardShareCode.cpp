@@ -23,6 +23,9 @@ namespace {
     constexpr std::uint8_t kFormatV6 = 6;
     constexpr std::uint8_t kFormatV7 = 7;
     constexpr std::uint8_t kFormatV8 = 8;
+    constexpr std::uint8_t kFormatV9 = 9;
+    // Codes before version 9 have no Rank column.
+    constexpr int kColumnCountBeforeV9 = 12;
     // Column shades travel in whole percent, offset by 100 so they are never negative.
     constexpr int kShadeUnits = 200;
     // Column widths travel in 2 px steps.
@@ -152,9 +155,9 @@ namespace {
         }
     }
 
-    void ReadColumnShades(BitReader& reader, ColumnShades& shades, bool& ok) {
-        for (float& shade : shades) {
-            shade = reader.Read(1) != 0 ? reader.ReadQuantized(0.0f, kShadeUnits, 100.0f, 8, ok) - 1.0f : 0.0f;
+    void ReadColumnShades(BitReader& reader, const int encodedCount, ColumnShades& shades, bool& ok) {
+        for (int id = 0; id < encodedCount; ++id) {
+            shades[id] = reader.Read(1) != 0 ? reader.ReadQuantized(0.0f, kShadeUnits, 100.0f, 8, ok) - 1.0f : 0.0f;
         }
     }
 
@@ -169,7 +172,7 @@ namespace {
         }
     }
 
-    bool ReadTabs(BitReader& reader, const bool withWidths, std::vector<ScoreboardTab>& tabs) {
+    bool ReadTabs(BitReader& reader, const int encodedCount, const bool withWidths, std::vector<ScoreboardTab>& tabs) {
         const int count = static_cast<int>(reader.Read(3)) + 1;
         if (count > MaximumTabs) return false;
         tabs.clear();
@@ -178,7 +181,7 @@ namespace {
             ScoreboardTab tab;
             for (std::uint32_t i = 0; i < length; ++i)
                 tab.name[i] = static_cast<char>(reader.Read(8));
-            if (!ReadColumns(reader, StatColumnCount, false, withWidths, tab.columns)) return false;
+            if (!ReadColumns(reader, encodedCount, false, withWidths, tab.columns)) return false;
             tabs.push_back(tab);
         }
         return true;
@@ -188,7 +191,7 @@ namespace {
 namespace ScoreboardProduct::ShareCode {
     std::string Encode(const State& source) {
         BitWriter writer;
-        writer.Write(kFormatV8, 8);
+        writer.Write(kFormatV9, 8);
 
         writer.Write(static_cast<std::uint32_t>(source.scaleMode), 1);
         writer.WriteQuantized(source.customScale, MinimumScale, MaximumScale, 100.0f, 7);
@@ -234,7 +237,8 @@ namespace ScoreboardProduct::ShareCode {
         if (!raw) return {false, raw.error};
         BitReader reader(raw.bytes.data(), raw.bytes.size());
         const std::uint32_t format = reader.Read(8);
-        if (format < kFormatV1 || format > kFormatV8) return {false, "This scoreboard code was made by a newer version."};
+        if (format < kFormatV1 || format > kFormatV9) return {false, "This scoreboard code was made by a newer version."};
+        const int columnCount = format >= kFormatV9 ? StatColumnCount : kColumnCountBeforeV9;
         // Codes from version 4 on grow with their tabs; AtPaddedEnd checks their
         // length.
         const bool hasTabs = format >= kFormatV4;
@@ -357,13 +361,13 @@ namespace ScoreboardProduct::ShareCode {
             decoded.allyTotalsAbove = reader.Read(1) != 0;
             decoded.enemyTotalsAbove = reader.Read(1) != 0;
         }
-        if (format >= kFormatV8) ReadColumnShades(reader, decoded.columnShades, ok);
+        if (format >= kFormatV8) ReadColumnShades(reader, columnCount, decoded.columnShades, ok);
 
         if (hasTabs) {
-            if (!ReadTabs(reader, format >= kFormatV5, decoded.tabs)) ok = false;
+            if (!ReadTabs(reader, columnCount, format >= kFormatV5, decoded.tabs)) ok = false;
         } else {
             // Earlier codes hold one column list.
-            const int encodedCount = format == kFormatV1 ? 9 : (format == kFormatV2 ? 10 : StatColumnCount);
+            const int encodedCount = format == kFormatV1 ? 9 : (format == kFormatV2 ? 10 : columnCount);
             StatColumnList stats = DefaultStatColumns();
             if (ReadColumns(reader, encodedCount, format == kFormatV1, false, stats)) {
                 decoded.tabs = TabsFromStatsColumns(stats);

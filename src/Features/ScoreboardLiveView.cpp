@@ -13,6 +13,7 @@
 #include "ext/imgui/imgui.h"
 #include "src/Features/PlayerProfileClient.h"
 #include "src/Features/ScoreboardFormat.h"
+#include "src/Features/ScoreboardLoadoutIcons.h"
 #include "src/Features/ScoreboardLoadoutView.h"
 #include "src/Features/ScoreboardMute.h"
 #include "src/Features/ScoreboardTheme.h"
@@ -95,6 +96,7 @@ namespace {
     enum class DisplayColumnKind {
         Player,
         Elo,
+        Rank,
         Talent,
         Credits,
         Kda,
@@ -123,6 +125,8 @@ namespace {
                 return {DisplayColumnKind::Player, "Player", 0.0f};
             case StatColumn::Elo:
                 return {DisplayColumnKind::Elo, "Elo", 48.0f};
+            case StatColumn::Rank:
+                return {DisplayColumnKind::Rank, "Rank", 48.0f};
             case StatColumn::Talent:
                 return {DisplayColumnKind::Talent, "Talent", 48.0f};
             case StatColumn::Credits:
@@ -158,6 +162,9 @@ namespace {
                 return true;
             case DisplayColumnKind::Elo:
                 out = StatColumn::Elo;
+                return true;
+            case DisplayColumnKind::Rank:
+                out = StatColumn::Rank;
                 return true;
             case DisplayColumnKind::Talent:
                 out = StatColumn::Talent;
@@ -309,7 +316,7 @@ namespace {
         }
 
         constexpr DisplayColumnKind kShedOrder[] = {
-            DisplayColumnKind::Elo, DisplayColumnKind::Objective, DisplayColumnKind::Shielding, DisplayColumnKind::Credits, DisplayColumnKind::Talent, DisplayColumnKind::Ping, DisplayColumnKind::Healing, DisplayColumnKind::Items, DisplayColumnKind::Damage, DisplayColumnKind::Cards,
+            DisplayColumnKind::Elo, DisplayColumnKind::Rank, DisplayColumnKind::Objective, DisplayColumnKind::Shielding, DisplayColumnKind::Credits, DisplayColumnKind::Talent, DisplayColumnKind::Ping, DisplayColumnKind::Healing, DisplayColumnKind::Items, DisplayColumnKind::Damage, DisplayColumnKind::Cards,
         };
         for (const DisplayColumnKind candidate : kShedOrder) {
             if (FixedSpan(columns) + kMinimumPlayerWidth <= availableWidth || columns.size() <= 2) break;
@@ -774,8 +781,8 @@ namespace {
 
     const std::unordered_map<std::string, PlayerProfileClient::ProfileSummary>& MockProfiles() {
         static const std::unordered_map<std::string, PlayerProfileClient::ProfileSummary> profiles = {
-            {"101", {412, 642, 498, 7210, 4120, 6890, "steam", false}}, {"102", {287, 390, 355, 2940, 2610, 5120, "epic", false}},  {"103", {194, 210, 224, 1180, 1490, 3880, "psn", false, true}}, {"104", {320, 488, 392, 4820, 3010, 4190, "steam", false}}, {"105", {158, 145, 160, 990, 1020, 2340, "xbox", false}},
-            {"201", {504, 815, 620, 5600, 3800, 9400, "steam", false}}, {"202", {389, 530, 441, 2120, 2400, 8120, "steam", false}}, {"203", {621, 980, 710, 11400, 5900, 7200, "epic", false}},     {"204", {275, 304, 312, 3420, 2980, 3100, "hirez", false}}, {"205", {210, 245, 218, 2910, 2050, 3600, "steam", false}},
+            {"101", {412, 642, 498, 7210, 4120, 6890, 26, "steam", false}}, {"102", {287, 390, 355, 2940, 2610, 5120, 18, "epic", false}},  {"103", {194, 210, 224, 1180, 1490, 3880, 0, "psn", false, true}}, {"104", {320, 488, 392, 4820, 3010, 4190, 22, "steam", false}}, {"105", {158, 145, 160, 990, 1020, 2340, 9, "xbox", false}},
+            {"201", {504, 815, 620, 5600, 3800, 9400, 25, "steam", false}}, {"202", {389, 530, 441, 2120, 2400, 8120, 20, "steam", false}}, {"203", {621, 980, 710, 11400, 5900, 7200, 27, "epic", false}},    {"204", {275, 304, 312, 3420, 2980, 3100, 13, "hirez", false}}, {"205", {210, 245, 218, 2910, 2050, 3600, 4, "steam", false}},
         };
         return profiles;
     }
@@ -810,6 +817,20 @@ namespace {
         return table.history && (table.history->placeholder || (player.playerId.empty() && player.name.empty() && !player.privateProfile));
     }
 
+    // Null for bots and until the player's stats have been fetched.
+    const PlayerProfileClient::ProfileSummary* FindSummary(const Scoreboard::PlayerEntry& player, const TableContext& table) {
+        if (!player.playerId.empty() && !player.isBot && table.roster) {
+            const auto cached = table.roster->profiles.find(player.playerId);
+            if (cached != table.roster->profiles.end()) return &cached->second;
+        }
+        if (table.useMockProfiles) {
+            const auto& mockMap = MockProfiles();
+            const auto found = mockMap.find(player.playerId);
+            if (found != mockMap.end()) return &found->second;
+        }
+        return nullptr;
+    }
+
     float FittedSlotSize(const float availableWidth, const int count, const float desiredSize, const float gap) {
         if (count <= 0) return desiredSize;
         const float needed = desiredSize * static_cast<float>(count) + gap * static_cast<float>(count - 1);
@@ -819,7 +840,7 @@ namespace {
 
     void DrawSingleCell(const Scoreboard::PlayerEntry& player, const DisplayColumnKind kind, const float left, const float width, const float centerY, const TableContext& table) {
         const ScoreboardProduct::State& state = ScoreboardProduct::state;
-        const float talentSize = S(std::min(38.0f, RowBaseHeight() - 6.0f));
+        const float iconSize = S(std::min(38.0f, RowBaseHeight() - 6.0f));
         const float baseSlotSize = S(LoadoutIconBaseSize());
         const float slotGap = S(5.0f);
         const ScoreboardTheme::ResolvedPalette& p = table.palette;
@@ -838,9 +859,21 @@ namespace {
                     CenteredText(ImGui::GetFont(), S(kBodyFontSize), left, width, centerY, p.textFaint, "--");
                 }
                 break;
+            case DisplayColumnKind::Rank: {
+                const PlayerProfileClient::ProfileSummary* summary = FindSummary(player, table);
+                if (!summary) {
+                    CenteredText(ImGui::GetFont(), S(kBodyFontSize), left, width, centerY, p.textFaint, "--");
+                    break;
+                }
+                const ImVec2 minimum(left + (width - iconSize) * 0.5f, centerY - iconSize * 0.5f);
+                const ImVec2 maximum(minimum.x + iconSize, minimum.y + iconSize);
+                if (const ScoreboardLoadoutIcons::Icon icon = ScoreboardLoadoutIcons::Rank(summary->rankTier, iconSize); icon.texture) ImGui::GetWindowDrawList()->AddImage(icon.texture, minimum, maximum);
+                if (table.interactive && ImGui::IsMouseHoveringRect(minimum, maximum)) UiWidgets::Tooltip(ScoreboardTheme::RankFor(summary->rankTier).name.c_str());
+                break;
+            }
             case DisplayColumnKind::Talent:
                 // Talent never draws a placeholder when empty.
-                ScoreboardLoadoutView::TalentAt(player, ImVec2(left + (width - talentSize) * 0.5f, centerY - talentSize * 0.5f), talentSize, g_scale, table.interactive);
+                ScoreboardLoadoutView::TalentAt(player, ImVec2(left + (width - iconSize) * 0.5f, centerY - iconSize * 0.5f), iconSize, g_scale, table.interactive);
                 break;
             case DisplayColumnKind::Credits:
                 ValueCell(left, width, centerY, player.credits, IsBest(player.credits, table.best.credits), p.text, p);
@@ -1005,16 +1038,7 @@ namespace {
             if (selectable && look.hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
         }
 
-        const PlayerProfileClient::ProfileSummary* summary = nullptr;
-        if (!player.playerId.empty() && !player.isBot && table.roster) {
-            const auto cached = table.roster->profiles.find(player.playerId);
-            if (cached != table.roster->profiles.end()) summary = &cached->second;
-        }
-        if (!summary && table.useMockProfiles) {
-            const auto& mockMap = MockProfiles();
-            const auto found = mockMap.find(player.playerId);
-            if (found != mockMap.end()) summary = &found->second;
-        }
+        const PlayerProfileClient::ProfileSummary* summary = FindSummary(player, table);
 
         float textX = left + S(4.0f);
         if (state.showPortraits) {
@@ -1236,6 +1260,7 @@ namespace {
                 CenteredText(font, fontSize, left, width, centerY, p.colorizeStats ? ScoreboardTheme::Healing : p.text, FormatStatNumber(totals.healing, font, fontSize, width).c_str());
                 break;
             case DisplayColumnKind::Elo:
+            case DisplayColumnKind::Rank:
             case DisplayColumnKind::Talent:
             case DisplayColumnKind::Ping:
             case DisplayColumnKind::Cards:
@@ -2631,7 +2656,7 @@ namespace ScoreboardLiveView {
         // Columns a history does not keep; the rest fill the card, so it keeps its
         // width.
         if (history) {
-            std::erase_if(activeColumns, [](const DisplayColumn& column) { return column.kind == DisplayColumnKind::Talent || column.kind == DisplayColumnKind::Elo || column.kind == DisplayColumnKind::Credits || column.kind == DisplayColumnKind::Objective || column.kind == DisplayColumnKind::Ping || IsSlotColumn(column.kind); });
+            std::erase_if(activeColumns, [](const DisplayColumn& column) { return column.kind == DisplayColumnKind::Talent || column.kind == DisplayColumnKind::Elo || column.kind == DisplayColumnKind::Rank || column.kind == DisplayColumnKind::Credits || column.kind == DisplayColumnKind::Objective || column.kind == DisplayColumnKind::Ping || IsSlotColumn(column.kind); });
         }
         FitColumns(activeColumns, width / scale, !history);
         const bool hasPing = std::any_of(activeColumns.begin(), activeColumns.end(), [](const DisplayColumn& column) { return column.kind == DisplayColumnKind::Ping; });

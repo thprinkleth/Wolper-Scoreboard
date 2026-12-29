@@ -33,9 +33,10 @@ namespace ScoreboardProduct {
         Player = 9,
         Cards = 10,
         Items = 11,
+        Rank = 12,
     };
 
-    inline constexpr int StatColumnCount = 12;
+    inline constexpr int StatColumnCount = 13;
 
     struct StatColumnConfig {
         StatColumn id = StatColumn::Credits;
@@ -158,6 +159,7 @@ namespace ScoreboardProduct {
         return {{
             {StatColumn::Ping, true},
             {StatColumn::Elo, false},
+            {StatColumn::Rank, false},
             {StatColumn::Talent, false},
             {StatColumn::Player, true},
             {StatColumn::Kda, true},
@@ -175,6 +177,7 @@ namespace ScoreboardProduct {
         return {{
             {StatColumn::Ping, true},
             {StatColumn::Elo, false},
+            {StatColumn::Rank, false},
             {StatColumn::Player, true},
             {StatColumn::Credits, false},
             {StatColumn::Kda, true},

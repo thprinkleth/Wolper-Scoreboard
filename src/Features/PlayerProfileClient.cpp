@@ -353,7 +353,7 @@ namespace {
                 ++view->prefetch.profilesCached;
                 if (!cached->read.hasProfile) continue;
                 const PlayerProfileClient::Profile& value = cached->read.profile;
-                view->profiles.emplace(playerId, ProfileSummary{value.level, value.wins, value.losses, value.kills, value.deaths, value.assists, value.platform, value.cheater, value.privateProfile, value.shared, value.queuedWithCheaters, value.marks});
+                view->profiles.emplace(playerId, ProfileSummary{value.level, value.wins, value.losses, value.kills, value.deaths, value.assists, value.rankTier, value.platform, value.cheater, value.privateProfile, value.shared, value.queuedWithCheaters, value.marks});
             }
             rosterSnapshot_.store(std::move(view), std::memory_order_release);
         }

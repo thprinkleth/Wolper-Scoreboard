@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -68,6 +69,19 @@ namespace {
         return square;
     }
 
+    // The Master and Grandmaster emblems are taller than wide.
+    GamePackage::Image PadToSquare(const GamePackage::Image& image) {
+        const unsigned int side = std::max(image.width, image.height);
+        const unsigned int left = (side - image.width) / 2;
+        const unsigned int top = (side - image.height) / 2;
+        GamePackage::Image square{side, side, std::vector<std::uint8_t>(static_cast<std::size_t>(side) * side * 4)};
+        for (unsigned int y = 0; y < image.height; ++y) {
+            const auto source = image.pixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(y) * image.width * 4);
+            std::copy_n(source, static_cast<std::size_t>(image.width) * 4, square.pixels.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(top + y) * side + left) * 4));
+        }
+        return square;
+    }
+
     bool EnsureImagingFactory() {
         if (g_imagingFactory) return true;
         const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -117,35 +131,54 @@ namespace {
         return textures;
     }
 
-    Textures CreateGameArtTextures(const GamePackage::Image& art) {
-        if (art.pixels.empty()) return {};
-        GamePackage::Image image = SquareArt(art);
+    Textures CreateGameArtTextures(GamePackage::Image image) {
         ComPtr<IWICBitmap> bitmap;
         const UINT stride = image.width * 4;
         if (FAILED(g_imagingFactory->CreateBitmapFromMemory(image.width, image.height, GUID_WICPixelFormat32bppRGBA, stride, static_cast<UINT>(image.pixels.size()), image.pixels.data(), &bitmap))) return {};
         return CreateTextures(bitmap.Get());
     }
-} // namespace
 
-namespace ScoreboardLoadoutIcons {
-    Icon Get(const Entry& entry, const float drawSize) {
+    ScoreboardLoadoutIcons::Icon GameArt(const std::string& package, const std::string& texture, GamePackage::Image (*toSquare)(const GamePackage::Image&), const float drawSize) {
         if (IUnknown* device = OverlayTexture::CurrentDevice(); device != g_device) {
             g_textures.clear();
             g_device = device;
         }
         if (!g_device || !EnsureImagingFactory()) return {};
 
-        if (!*entry.artPackage) return {};
-        std::string key = std::string(entry.artPackage) + '/' + entry.artTexture;
+        std::string key = package + '/' + texture;
         auto cached = g_textures.find(key);
         if (cached == g_textures.end()) {
-            const std::optional<GamePackage::Image> image = GameArtLoader::Take(entry.artPackage, entry.artTexture);
+            const std::optional<GamePackage::Image> image = GameArtLoader::Take(package, texture);
             if (!image) return {ImTextureID_Invalid, true};
-            cached = g_textures.emplace(std::move(key), CreateGameArtTextures(*image)).first;
+            cached = g_textures.emplace(std::move(key), image->pixels.empty() ? Textures{} : CreateGameArtTextures(toSquare(*image))).first;
         }
 
         const Textures& textures = cached->second;
-        const bool useThumbnail = textures.thumbnail && drawSize * 2.0f <= static_cast<float>(kThumbnailSize);
+        const bool useThumbnail = textures.thumbnail && drawSize <= static_cast<float>(kThumbnailSize);
         return {useThumbnail ? textures.thumbnail.Id() : textures.full.Id(), false};
+    }
+} // namespace
+
+namespace ScoreboardLoadoutIcons {
+    Icon Get(const Entry& entry, const float drawSize) {
+        if (!*entry.artPackage) return {};
+        return GameArt(entry.artPackage, entry.artTexture, SquareArt, drawSize);
+    }
+
+    Icon Rank(const int tier, const float drawSize) {
+        // The emblems of the game's competitive.rankicon movie, by tier.
+        static constexpr const char* kTextures[] = {
+            "rankicon_i1b",                                                                // Unranked
+            "rankicon_i1d", "rankicon_i1f", "rankicon_i21", "rankicon_i23", "rankicon_i1", // Bronze
+            "rankicon_i25", "rankicon_i27", "rankicon_i29", "rankicon_i2b", "rankicon_i3", // Silver
+            "rankicon_i2d", "rankicon_i2f", "rankicon_i31", "rankicon_i33", "rankicon_i5", // Gold
+            "rankicon_i35", "rankicon_i37", "rankicon_i39", "rankicon_i3b", "rankicon_i7", // Platinum
+            "rankicon_i3d", "rankicon_i3f", "rankicon_i41", "rankicon_i43", "rankicon_i9", // Diamond
+            "rankicon_ib",                                                                 // Master
+            "rankicon_id",                                                                 // Grandmaster
+        };
+        const auto index = static_cast<std::size_t>(std::max(0, tier));
+        if (index >= std::size(kTextures)) return {};
+        return GameArt("Startup", kTextures[index], PadToSquare, drawSize);
     }
 } // namespace ScoreboardLoadoutIcons
