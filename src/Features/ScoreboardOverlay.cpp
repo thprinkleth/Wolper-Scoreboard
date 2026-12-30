@@ -533,9 +533,13 @@ namespace {
                 ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
                 ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, maxH));
                 ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 10.0f));
-                const bool open = ImGui::BeginPopup(id);
+                const bool open = ImGui::BeginPopup(id, ImGuiWindowFlags_NoScrollbar);
                 ImGui::PopStyleVar();
                 return open;
+            };
+            const auto endPopup = [] {
+                UiWidgets::ScrollAffordance(0.0f, OverlayMenuTheme::Palette::Popup);
+                ImGui::EndPopup();
             };
 
             if (beginPopup("##custColors", 360.0f)) {
@@ -561,7 +565,7 @@ namespace {
                 editColor("custLocal", "Local highlight", state.colors.localColor);
                 editColor("custBest", "Best-in-match", state.colors.bestStatColor);
                 UiWidgets::EndSection();
-                ImGui::EndPopup();
+                endPopup();
             }
 
             if (beginPopup("##custSize", 360.0f)) {
@@ -591,7 +595,7 @@ namespace {
                     state.blurBehind.store(blurBehind, std::memory_order_relaxed);
                 }
                 UiWidgets::EndSection();
-                ImGui::EndPopup();
+                endPopup();
             }
 
             if (beginPopup("##custCols", 340.0f)) {
@@ -648,7 +652,7 @@ namespace {
                 }
                 ImGui::EndDisabled();
                 UiWidgets::EndSection();
-                ImGui::EndPopup();
+                endPopup();
             }
 
             if (beginPopup("##custShare", 440.0f)) {
@@ -686,7 +690,7 @@ namespace {
                     UiWidgets::StatusLine(UiWidgets::Tone::Danger, "Enter a valid WOLPER-SB- code.");
                 }
                 UiWidgets::EndSection();
-                ImGui::EndPopup();
+                endPopup();
             }
         }
         ImGui::End();

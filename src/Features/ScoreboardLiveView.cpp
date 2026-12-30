@@ -2313,9 +2313,13 @@ namespace {
             ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
             ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, maxH));
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 10.0f));
-            const bool open = ImGui::BeginPopup(id);
+            const bool open = ImGui::BeginPopup(id, ImGuiWindowFlags_NoScrollbar);
             ImGui::PopStyleVar();
             return open;
+        };
+        const auto endPopup = [] {
+            UiWidgets::ScrollAffordance(0.0f, OverlayMenuTheme::Palette::Popup);
+            ImGui::EndPopup();
         };
 
         if (beginPopup("##sbAddColPopup", 250.0f)) {
@@ -2333,7 +2337,7 @@ namespace {
                 columns = ScoreboardProduct::DefaultTabColumns(ScoreboardLiveView::ActiveTab());
             }
             UiWidgets::EndSection();
-            ImGui::EndPopup();
+            endPopup();
         }
 
         if (beginPopup("##sbPlayerEditPopup", 340.0f)) {
@@ -2359,14 +2363,14 @@ namespace {
             }
             ColumnShadeRow(StatColumn::Player);
             UiWidgets::EndSection();
-            ImGui::EndPopup();
+            endPopup();
         }
 
         if (beginPopup("##sbColumnPopup", 340.0f)) {
             UiWidgets::BeginSection(ColumnDisplayName(editor.popupColumn));
             ColumnShadeRow(editor.popupColumn);
             UiWidgets::EndSection();
-            ImGui::EndPopup();
+            endPopup();
         }
 
         if (beginPopup("##sbTeamEditPopup", 340.0f)) {
@@ -2389,7 +2393,7 @@ namespace {
                 state.themePreset = ScoreboardProduct::ThemePreset::Custom;
             }
             UiWidgets::EndSection();
-            ImGui::EndPopup();
+            endPopup();
         }
 
         if (beginPopup("##sbFooterPopup", 320.0f)) {
@@ -2397,7 +2401,7 @@ namespace {
             UiWidgets::SwitchRow("Cauterize scale in footer", &state.showCauterize, "Shows the 0%–90% anti-healing scale in the bottom left of the footer.");
             UiWidgets::SwitchRow("Match ID in footer", &state.showMatchId);
             UiWidgets::EndSection();
-            ImGui::EndPopup();
+            endPopup();
         }
     }
 
