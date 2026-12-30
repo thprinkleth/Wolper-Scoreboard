@@ -446,7 +446,7 @@ void CollectScoreboardData() {
     for (auto* pawn = static_cast<ATgPawn*>(GameContext::WorldInfo->PawnList); pawn; pawn = static_cast<ATgPawn*>(pawn->NextPawn)) {
         if (pawn == GameContext::LocalPawn || !pawn->PlayerReplicationInfo) continue;
         auto* repInfo = static_cast<ATgRepInfo_Player*>(pawn->PlayerReplicationInfo);
-        if (!repInfo->PlayerName.IsValid() || !repInfo->r_TaskForce) continue;
+        if (!repInfo->PlayerName.IsValid() || !repInfo->r_TaskForce || !GameContext::TakesPart(*repInfo)) continue;
         if (snapshot.enemyScore < 0 && repInfo->r_TaskForce->TeamIndex != localTeam) {
             snapshot.enemyScore = std::max(0, repInfo->r_TaskForce->r_nScore);
         }
