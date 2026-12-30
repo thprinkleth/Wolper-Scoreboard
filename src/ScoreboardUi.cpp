@@ -109,6 +109,7 @@ namespace {
         ImGui::PopStyleVar();
         ScoreboardLiveView::Draw(snapshot, {}, fit.width, fit.scale, false, true);
         ImGui::EndChild();
+        if (!UiWidgets::ReadingForSearch()) ScoreboardLiveView::DrawEditorPopups();
     }
 
     bool RenderSection() {
