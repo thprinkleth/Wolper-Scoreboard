@@ -147,6 +147,7 @@ namespace {
         }
         RenderShareRow();
         ImGui::EndDisabled();
+        if (ScoreboardUi::localRows) ScoreboardUi::localRows();
         UiWidgets::EndSection();
 
         UiWidgets::NextColumn();
