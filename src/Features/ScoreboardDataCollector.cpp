@@ -354,6 +354,9 @@ namespace {
 } // namespace
 
 void CollectScoreboardData() {
+    // The scores of before a time lapse are newer than the ones in it.
+    if (GameContext::InTimeLapse()) return;
+
     const ULONGLONG now = GetTickCount64();
     // Event capture keeps running when closed, independently of UI/profile refresh.
     ObserveSelfHealing(now);
