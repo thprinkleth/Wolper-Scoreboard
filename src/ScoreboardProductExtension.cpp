@@ -27,7 +27,7 @@
 #include "src/ScoreboardUi.h"
 
 namespace {
-    std::array<bool, InputBinding::CodeCount> g_previousDown{};
+    std::array<bool, InputBinding::BindingCount> g_previousDown{};
     bool g_toggled = false;
     bool g_wasDraft = false;
 
@@ -43,8 +43,8 @@ namespace {
     KeySample SampleKey(const int key) {
         if (!IsBound(key)) return {};
         const bool down = InputBinding::IsDown(key);
-        const bool justPressed = down && !g_previousDown[key];
-        g_previousDown[key] = down;
+        const bool justPressed = down && !g_previousDown[InputBinding::Index(key)];
+        g_previousDown[InputBinding::Index(key)] = down;
         return {down, justPressed};
     }
 
@@ -53,7 +53,7 @@ namespace {
         const int holdKey = ScoreboardProduct::state.holdKey.load(std::memory_order_relaxed);
         const int switchTabKey = ScoreboardProduct::state.switchTabKey.load(std::memory_order_relaxed);
         for (const int key : {toggleKey, holdKey, switchTabKey}) {
-            if (IsBound(key)) g_previousDown[key] = InputBinding::IsDown(key);
+            if (IsBound(key)) g_previousDown[InputBinding::Index(key)] = InputBinding::IsDown(key);
         }
     }
 
@@ -146,14 +146,8 @@ namespace {
     }
 
     bool IsControlHoldBinding() {
-        switch (ScoreboardProduct::state.holdKey.load(std::memory_order_relaxed)) {
-            case VK_CONTROL:
-            case VK_LCONTROL:
-            case VK_RCONTROL:
-                return true;
-            default:
-                return false;
-        }
+        const int holdKey = ScoreboardProduct::state.holdKey.load(std::memory_order_relaxed);
+        return ((InputBinding::ModifiersOf(holdKey) | InputBinding::ModifierOf(holdKey)) & InputBinding::Ctrl) != 0;
     }
 
     void ReleaseImGuiControlModifier() {

@@ -6,6 +6,7 @@
 #include <cwctype>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "SDK.hpp"
 #include "src/Game/GameContext.h"
@@ -196,6 +197,13 @@ namespace {
         return found;
     }
 
+    // The key the game would see. A combination's key is the game's own until its Ctrl, Alt or Shift is held.
+    int HeldKey(const int binding) {
+        const int modifiers = InputBinding::ModifiersOf(binding);
+        if (modifiers == 0 || (InputBinding::HeldModifiers() & modifiers) == modifiers) return InputBinding::KeyOf(binding);
+        return InputBinding::Unbound;
+    }
+
     void SetExec(UFunction* command, const bool exec) {
         if (exec) {
             command->FunctionFlags |= kFuncExec;
@@ -206,13 +214,15 @@ namespace {
 } // namespace
 
 namespace GameScoreboardCommands {
-    void Update(const bool active, const int toggleKey, const int holdKey) {
+    void Update(const bool active, const int toggleBinding, const int holdBinding) {
+        static std::pair<int, int> previousKeys;
         const ULONGLONG now = GetTickCount64();
         if (!active) {
             g_shared = {};
             g_nextBindingRefresh = 0;
-        } else if (now >= g_nextBindingRefresh) {
-            g_shared = FindSharedCommands(toggleKey, holdKey);
+        } else if (const std::pair keys{HeldKey(toggleBinding), HeldKey(holdBinding)}; keys != previousKeys || now >= g_nextBindingRefresh) {
+            g_shared = FindSharedCommands(keys.first, keys.second);
+            previousKeys = keys;
             g_nextBindingRefresh = now + kBindingRefreshMs;
         }
         if ((g_shared.view == g_suppressed.view && g_shared.toggle == g_suppressed.toggle) || !ResolveCommands()) return;
