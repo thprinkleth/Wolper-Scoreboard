@@ -293,14 +293,20 @@ namespace {
         PlayerProfileClient::UpdatePrefetchRoster(playerIds, snapshot.isInDraft);
     }
 
+    void MarkListedCheaters(Scoreboard::Snapshot& snapshot) {
+        for (Scoreboard::PlayerEntry& player : snapshot.players) {
+            player.knownCheater = PlayerProfileClient::IsListedCheater(player.playerId);
+        }
+    }
+
     // Public draft hides non-cheater enemies so only teammates and flagged
     // cheaters appear before the match loads.
     void RedactDraftEnemies(Scoreboard::Snapshot& snapshot) {
         const std::shared_ptr<const PlayerProfileClient::RosterSnapshot> roster = PlayerProfileClient::GetRosterSnapshot();
         for (Scoreboard::PlayerEntry& player : snapshot.players) {
             if (player.isAlly) continue;
-            bool cheater = false;
-            if (!player.isBot && !player.playerId.empty() && roster) {
+            bool cheater = player.knownCheater;
+            if (!cheater && !player.isBot && !player.playerId.empty() && roster) {
                 const auto found = roster->profiles.find(player.playerId);
                 cheater = found != roster->profiles.end() && found->second.cheater;
             }
@@ -386,6 +392,7 @@ void CollectScoreboardData() {
         if (snapshot.isInDraft) {
             DraftRoster::Collect(snapshot);
             PrefetchRoster(snapshot);
+            MarkListedCheaters(snapshot);
             if constexpr (ScoreboardProduct::RedactDraftEnemies) {
                 RedactDraftEnemies(snapshot);
             }
@@ -465,6 +472,7 @@ void CollectScoreboardData() {
 
     NumberParties(snapshot);
     PrefetchRoster(snapshot);
+    MarkListedCheaters(snapshot);
 
     Scoreboard::DataStore::Get().UpdateFromGameThread(std::move(snapshot));
 }

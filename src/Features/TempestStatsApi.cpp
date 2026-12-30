@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -344,6 +345,23 @@ namespace TempestStats {
             }
             player.error = player.hasProfile ? std::string{} : Fallback(StringValue(value, "error"), "Tempest Stats has no profile for this player.");
             result.value.push_back(std::move(player));
+        }
+        return result;
+    }
+
+    Result<std::unordered_set<std::string>> FetchCheaters() {
+        using Cheaters = std::unordered_set<std::string>;
+        Result<Cheaters> result{true};
+        for (int page = 1, pages = 1; page <= pages; ++page) {
+            HttpResponse response = Get(L"/stats/api/v1/cheaters?pageSize=200&page=" + std::to_wstring(page));
+            if (!response.ok) return Failure<Cheaters>(std::move(response));
+            const json root = json::parse(response.body, nullptr, false);
+            const json* cheaters = Field(root, "items");
+            if (!cheaters || !cheaters->is_array()) return Invalid<Cheaters>();
+            for (const json& cheater : *cheaters) {
+                result.value.insert(std::to_string(IdentifierValue(cheater, "playerId")));
+            }
+            pages = IntegerValue(root, "pages");
         }
         return result;
     }

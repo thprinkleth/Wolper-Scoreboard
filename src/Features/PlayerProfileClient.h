@@ -190,6 +190,10 @@ namespace PlayerProfileClient {
     void UpdatePrefetchRoster(const std::vector<std::string>& playerIds, bool draft);
     void ResetPrefetchRoster();
     std::shared_ptr<const RosterSnapshot> GetRosterSnapshot();
+    // Reads the site's cheater list again; the last one stays in use until then. It names a
+    // cheater at once, where a player's own read takes seconds or waits for the site's next one.
+    void RefreshCheaters();
+    bool IsListedCheater(const std::string& playerId);
     void Select(std::string playerId, std::string playerName);
     void ClearSelection();
     void Retry();

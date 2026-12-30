@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "PlayerProfileClient.h"
@@ -35,5 +36,7 @@ namespace TempestStats {
 
     // Up to kLobbyPlayerLimit players' profiles and match histories in one request.
     Result<std::vector<LobbyPlayer>> FetchLobby(const std::vector<std::string>& playerIds);
+    // The ids of every cheater the site lists publicly.
+    Result<std::unordered_set<std::string>> FetchCheaters();
     Result<PlayerProfileClient::MatchDetail> FetchMatchDetail(const std::string& matchId);
 } // namespace TempestStats

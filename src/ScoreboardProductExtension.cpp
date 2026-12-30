@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <mutex>
 
 #include <windows.h>
 #include <wincred.h>
@@ -10,6 +11,7 @@
 #include "Features/DraftRoster.h"
 #include "Features/LobbyTeamLabel.h"
 #include "Features/GameScoreboardCommands.h"
+#include "Features/PlayerProfileClient.h"
 #include "Features/ScoreboardDataCollector.h"
 #include "Features/ScoreboardLegacyView.h"
 #include "Features/ScoreboardLiveView.h"
@@ -113,11 +115,18 @@ namespace {
         if (GameContext::ApplyBlurredBackdrop(wanted) || !wanted) applied = wanted;
     }
 
+    void RefreshCheaters() {
+        if (ScoreboardProduct::state.enabled.load(std::memory_order_relaxed) && ScoreboardProduct::state.showReportBadges) PlayerProfileClient::RefreshCheaters();
+    }
+
     void OnFrameUpdate(const ProductFrameUpdate* frame) {
         ProductRuntimeContext::Update update;
         if (!ProductRuntimeContext::BeginUpdate(*frame, &update)) {
             return;
         }
+        // Ready before the first draft.
+        static std::once_flag cheatersRead;
+        std::call_once(cheatersRead, RefreshCheaters);
         // Before any draft, so its first lobby update is seen.
         LobbyUpdates::EnsureInstalled();
         DraftRoster::EnsureInstalled();
@@ -127,6 +136,7 @@ namespace {
         if (update.inDraft && !g_wasDraft && !update.sessionEnded) {
             ResetScoreboardData();
             LobbyTeamLabel::Reset();
+            RefreshCheaters();
         }
         g_wasDraft = update.inDraft;
         if (update.inDraft) LobbyTeamLabel::Update();

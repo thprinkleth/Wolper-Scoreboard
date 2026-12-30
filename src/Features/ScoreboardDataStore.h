@@ -55,7 +55,8 @@ namespace Scoreboard {
         bool redacted = false;
         // A Tempest Stats match line the game hid; without a name nobody has named it yet.
         bool privateProfile = false;
-        // A past match's player's flags from their Tempest Stats profile; live rows read the roster's profiles.
+        // A past match's player's flags from their Tempest Stats profile; live rows read the roster's profiles,
+        // and the site's cheater list for knownCheater.
         bool knownCheater = false;
         bool knownShared = false;
         int knownQueuedWithCheaters = 0;

@@ -154,6 +154,21 @@ namespace {
             PublishRosterSnapshotLocked();
         }
 
+        void RefreshCheaters() {
+            {
+                std::scoped_lock lock(mutex_);
+                if (stopping_) return;
+                cheatersWanted_ = true;
+                EnsureWorkersLocked();
+            }
+            matchWake_.notify_all();
+        }
+
+        bool IsListedCheater(const std::string& playerId) const {
+            std::scoped_lock lock(mutex_);
+            return cheaters_.contains(playerId);
+        }
+
         std::shared_ptr<const RosterSnapshot> RosterView() const {
             return rosterSnapshot_.load(std::memory_order_acquire);
         }
@@ -475,14 +490,23 @@ namespace {
             }
         }
 
+        // Reads the cheater list too: neither counts towards the site's lobby reads.
         void RunMatchReads() {
             for (;;) {
                 std::string matchId;
                 std::uint64_t generation = 0;
                 {
                     std::unique_lock lock(mutex_);
-                    matchWake_.wait(lock, [this] { return stopping_ || pendingMatch_.has_value(); });
+                    matchWake_.wait(lock, [this] { return stopping_ || pendingMatch_.has_value() || cheatersWanted_; });
                     if (stopping_) return;
+                    if (!pendingMatch_) {
+                        cheatersWanted_ = false;
+                        lock.unlock();
+                        TempestStats::Result<std::unordered_set<std::string>> cheaters = TempestStats::FetchCheaters();
+                        lock.lock();
+                        if (cheaters.ok) cheaters_ = std::move(cheaters.value);
+                        continue;
+                    }
                     matchId = std::move(*pendingMatch_);
                     pendingMatch_.reset();
                     generation = matchGeneration_;
@@ -548,6 +572,8 @@ namespace {
         Clock::time_point nextReadAt_;
         std::optional<std::string> pendingMatch_;
         std::uint64_t matchGeneration_ = 0;
+        bool cheatersWanted_ = false;
+        std::unordered_set<std::string> cheaters_;
 
         std::atomic<std::shared_ptr<const Snapshot>> selection_;
         std::atomic<std::shared_ptr<const RosterSnapshot>> rosterSnapshot_;
@@ -570,6 +596,14 @@ namespace PlayerProfileClient {
 
     std::shared_ptr<const RosterSnapshot> GetRosterSnapshot() {
         return Instance().RosterView();
+    }
+
+    void RefreshCheaters() {
+        Instance().RefreshCheaters();
+    }
+
+    bool IsListedCheater(const std::string& playerId) {
+        return Instance().IsListedCheater(playerId);
     }
 
     void Select(std::string playerId, std::string playerName) {

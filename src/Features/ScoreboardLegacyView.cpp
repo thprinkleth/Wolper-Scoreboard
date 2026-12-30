@@ -467,8 +467,8 @@ namespace {
             ImGui::Dummy(ImVec2(iconSize, lineHeight));
         }
         if (player.partyNumber) DrawPartyTag(player, team.players);
-        if (summary && summary->cheater) {
-            DrawCheaterBubble(ImGui::GetItemRectMax().x + S(6.0f), namePosition.y + lineHeight * 0.5f, summary->marks.get());
+        if (player.knownCheater || (summary && summary->cheater)) {
+            DrawCheaterBubble(ImGui::GetItemRectMax().x + S(6.0f), namePosition.y + lineHeight * 0.5f, summary ? summary->marks.get() : nullptr);
         } else if (summary) {
             DrawCheaterContactMarks(*summary, ImGui::GetItemRectMax().x + S(6.0f), namePosition.y, lineHeight);
         }
