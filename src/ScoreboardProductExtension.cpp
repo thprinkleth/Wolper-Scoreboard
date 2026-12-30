@@ -164,6 +164,8 @@ namespace {
     }
 
     bool HandleScoreboardWndProc(const UINT message, const WPARAM wParam, const LPARAM) {
+        // Escape leaves the full-screen editor, so the game does not open its own menu behind it.
+        if (IsScoreboardCustomizing()) return wParam == VK_ESCAPE && (message == WM_KEYDOWN || message == WM_CHAR);
         if (!IsScoreboardInteractionActive() || !IsControlHoldBinding()) return false;
         switch (message) {
             case WM_MOUSEWHEEL:

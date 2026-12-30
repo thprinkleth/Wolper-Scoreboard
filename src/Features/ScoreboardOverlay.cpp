@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "ext/imgui/imgui.h"
+#include "ext/imgui/imgui_internal.h"
 #include "src/Features/PlayerProfileClient.h"
 #include "src/Features/ScoreboardDataStore.h"
 #include "src/Features/ScoreboardLegacyProfileView.h"
@@ -207,6 +208,12 @@ namespace {
     };
 
     CustomizeSession g_customize;
+
+    void EndCustomize() {
+        g_customize.history.clear();
+        g_customize.active.store(false, std::memory_order_release);
+        g_customize.ended.store(true, std::memory_order_release);
+    }
 
     float EaseInOut(float value) {
         value = std::clamp(value, 0.0f, 1.0f);
@@ -504,16 +511,11 @@ namespace {
             ImGui::SameLine();
             if (UiWidgets::Button("Cancel")) {
                 RestoreSnapshot(state, g_customize.before);
-                g_customize.history.clear();
-                g_customize.active.store(false, std::memory_order_release);
-                g_customize.ended.store(true, std::memory_order_release);
+                EndCustomize();
             }
             ImGui::SameLine();
-            if (UiWidgets::Button("Done", ImVec2(0.0f, 0.0f), UiWidgets::ButtonKind::Primary)) {
-                g_customize.history.clear();
-                g_customize.active.store(false, std::memory_order_release);
-                g_customize.ended.store(true, std::memory_order_release);
-            }
+            if (UiWidgets::Button("Done", ImVec2(0.0f, 0.0f), UiWidgets::ButtonKind::Primary)) EndCustomize();
+            ImGui::SetItemTooltip("Escape");
             g_customize.barSize = ImGui::GetWindowSize();
 
             const auto beginPopup = [&](const char* id, const float width) {
@@ -860,12 +862,16 @@ void RenderScoreboardOverlay() {
     if (customizing) {
         if (overlayState.menuOpen.load(std::memory_order_acquire)) {
             if (g_customize.menuClosed) {
-                g_customize.active.store(false, std::memory_order_release);
-                g_customize.ended.store(true, std::memory_order_release);
+                EndCustomize();
                 return;
             }
         } else {
             g_customize.menuClosed = true;
+            const bool idle = ImGui::GetActiveID() == 0 && g_customize.drag == CustomizeDrag::None;
+            if (idle && ImGui::IsKeyPressed(ImGuiKey_Escape, ImGuiInputFlags_None, ImGuiKeyOwner_NoOwner) && !UiWidgets::ClosePopup()) {
+                EndCustomize();
+                return;
+            }
         }
         ImGui::GetIO().MouseDrawCursor = true;
     }
