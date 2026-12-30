@@ -28,6 +28,8 @@ namespace {
         char code[192]{};
         bool editing = false;
         bool invalid = false;
+        // The layout a pasted code replaced.
+        std::string replaced;
     };
 
     ShareFields g_share;
@@ -46,8 +48,10 @@ namespace {
         if (g_share.invalid) ImGui::PopStyleColor();
         g_share.editing = ImGui::IsItemActive();
         if (edited) {
+            std::string before = ShareCode::Encode(state);
             if (ShareCode::Decode(g_share.code, state)) {
                 g_share.invalid = false;
+                if (before != ShareCode::Encode(state)) g_share.replaced = std::move(before);
             } else {
                 g_share.invalid = g_share.code[0] != '\0';
             }
@@ -62,6 +66,10 @@ namespace {
         UiWidgets::EndRow();
         if (g_share.invalid) {
             UiWidgets::StatusLine(UiWidgets::Tone::Danger, "Enter a valid WOLPER-SB- code.");
+        }
+        if (!g_share.replaced.empty() && UiWidgets::ActionRow("Undo the pasted code", nullptr, UiWidgets::ButtonKind::Secondary)) {
+            ShareCode::Decode(g_share.replaced, state);
+            g_share.replaced.clear();
         }
     }
 
