@@ -720,7 +720,7 @@ namespace {
             if (player.redacted || player.isBot || player.playerId.empty()) continue;
             const auto entry = roster->profiles.find(player.playerId);
             if (entry == roster->profiles.end() || !entry->second.cheater) continue;
-            found.push_back({StreamerMode::PlayerName(player.name, player.isLocal), player.isAlly});
+            found.push_back({StreamerMode::PlayerName(player.name, player.isLocal, player.isAlly), player.isAlly});
         }
         std::sort(found.begin(), found.end(), [](const DraftCheater& a, const DraftCheater& b) {
             if (a.isAlly != b.isAlly) return !a.isAlly;

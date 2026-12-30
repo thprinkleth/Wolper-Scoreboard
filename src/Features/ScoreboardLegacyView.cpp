@@ -263,7 +263,7 @@ namespace {
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ScoreboardTheme::Party(player.partyNumber)), "PARTY P%d", player.partyNumber);
         ImGui::Separator();
         for (const Scoreboard::PlayerEntry* member : team) {
-            if (member != &player && member->partyNumber == player.partyNumber) ImGui::TextUnformatted(StreamerMode::PlayerName(member->name, member->isLocal).c_str());
+            if (member != &player && member->partyNumber == player.partyNumber) ImGui::TextUnformatted(StreamerMode::PlayerName(member->name, member->isLocal, member->isAlly).c_str());
         }
         ImGui::EndTooltip();
     }
@@ -451,7 +451,7 @@ namespace {
         ImGui::PushClipRect(rowStart, ImVec2(std::max(rowStart.x, textRight), rowStart.y + portrait), true);
         ImGui::SetCursorScreenPos(namePosition);
         const ImVec4& nameColor = player.isLocal ? ScoreboardTheme::LocalNameText : (player.isBot || player.redacted ? ScoreboardTheme::MutedText : ScoreboardTheme::NameText);
-        ImGui::TextColored(nameColor, "%s", player.redacted ? player.name.c_str() : StreamerMode::PlayerName(player.name, player.isLocal).c_str());
+        ImGui::TextColored(nameColor, "%s", player.redacted ? player.name.c_str() : StreamerMode::PlayerName(player.name, player.isLocal, player.isAlly).c_str());
         if (summary) {
             const float iconWidth = S(kPlatformIconWidth);
             const float iconSize = std::min(S(17.0f), lineHeight - 1.0f);

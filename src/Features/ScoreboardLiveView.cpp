@@ -611,7 +611,7 @@ namespace {
 
         // A private profile nobody has named yet reads as Tempest Stats shows it.
         const bool unnamedPrivate = player.privateProfile && player.name.empty();
-        const std::string shownName = player.redacted ? player.name : StreamerMode::PlayerName(player.name, player.isLocal);
+        const std::string shownName = player.redacted ? player.name : StreamerMode::PlayerName(player.name, player.isLocal, player.isAlly);
         const char* name = unnamedPrivate ? "Private profile" : shownName.c_str();
         float nameX = x;
         if (unnamedPrivate) {

@@ -15,6 +15,7 @@
 #include "src/Features/ScoreboardMute.h"
 #include "src/Game/GameContext.h"
 #include "src/Game/LobbyUpdates.h"
+#include "src/Game/MatchMessages.h"
 
 namespace {
     struct Roster {
@@ -71,7 +72,7 @@ namespace {
             }
             entry.name = ScoreboardFormat::Utf8(resolvedName, "Unknown");
             entry.isLocal = playerData && playerData->bIsSelf;
-            const std::optional<bool> lobbyAlly = DraftLobby::IsAlly(member);
+            const std::optional<bool> lobbyAlly = MatchMessages::IsAlly(member);
             const bool namedLikeAlly = playerData && playerData->m_sName.IsValid() && memberName && std::wcscmp(playerData->m_sName.c_str(), memberName) == 0;
             entry.isAlly = entry.isLocal || lobbyAlly.value_or(namedLikeAlly);
             entry.isBot = isBot;
