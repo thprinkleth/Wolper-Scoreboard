@@ -284,6 +284,12 @@ namespace {
                 playerIds.push_back(player.playerId);
             }
         }
+        if (snapshot.isInDraft && !playerIds.empty()) {
+            const std::vector<int> lobby = LobbyUpdates::PlayerIds();
+            if (!lobby.empty()) playerIds.clear();
+            for (const int playerId : lobby)
+                playerIds.push_back(std::to_string(playerId));
+        }
         PlayerProfileClient::UpdatePrefetchRoster(playerIds, snapshot.isInDraft);
     }
 

@@ -31,11 +31,12 @@ namespace {
     constexpr auto kFailedPlayerMaxAge = std::chrono::minutes(5);
     // Opening a player shows the cached read and reads them again once it is older than the site keeps its own.
     constexpr auto kOpenedPlayerMaxAge = std::chrono::minutes(3);
-    // Players appear a few at a time while a lobby loads; waiting this long reads them in one request.
-    constexpr auto kRosterSettleDelay = std::chrono::seconds(3);
-    // A private player asked for again only so the site sees them in this lobby joins the next read,
-    // and goes alone after this long: a lobby still filling in needs that read for its new players.
-    constexpr auto kSightingWait = std::chrono::seconds(20);
+    constexpr size_t kFullLobby = 10;
+    // The local player can be listed seconds before the rest, and a read for them alone would keep
+    // the others waiting for the site's next one. So players of a lobby that is not full, and private
+    // players asked for again only so the site sees them in it, join the next read and go without it
+    // after this long.
+    constexpr auto kPatientWait = std::chrono::seconds(10);
     // A little past the site's window, so a read never arrives early and is refused.
     constexpr auto kLobbyInterval = TempestStats::kLobbyInterval + std::chrono::seconds(2);
     constexpr size_t kPlayerCacheLimit = 64;
@@ -123,7 +124,6 @@ namespace {
 
                 const Clock::time_point now = Clock::now();
                 bool rosterChanged = false;
-                bool queued = false;
                 for (const std::string& playerId : playerIds) {
                     if (!TempestStats::IsNumericIdentifier(playerId)) continue;
                     const bool joined = roster_.insert(playerId).second;
@@ -133,12 +133,13 @@ namespace {
                         // Tempest Stats names a private player's seat in a match only after a lobby read
                         // names them for that match, so a new draft asks for them again; the roster
                         // refilled after a match ends is no new lobby.
-                        if (draft && joined && cached->read.profile.privateProfile) QueueSightingLocked(playerId, now);
-                        continue;
+                        if (draft && joined && cached->read.profile.privateProfile) QueuePatientLocked(playerId, now);
+                    } else if (playerIds.size() < kFullLobby) {
+                        QueuePatientLocked(playerId, now);
+                    } else {
+                        QueueLocked(playerId, false);
                     }
-                    queued = QueueLocked(playerId, false) || queued;
                 }
-                if (queued) settleAt_ = now + kRosterSettleDelay;
                 if (rosterChanged) PublishRosterSnapshotLocked();
             }
             lobbyWake_.notify_all();
@@ -149,7 +150,7 @@ namespace {
             roster_.clear();
             const std::shared_ptr<const Snapshot> current = Selection();
             std::erase_if(wanted_, [&current](const std::string& playerId) { return !current || playerId != current->playerId; });
-            std::erase_if(sightings_, [this](const std::string& playerId) { return std::find(wanted_.begin(), wanted_.end(), playerId) == wanted_.end(); });
+            std::erase_if(patient_, [this](const std::string& playerId) { return !IsWantedLocked(playerId); });
             PublishRosterSnapshotLocked();
         }
 
@@ -267,11 +268,15 @@ namespace {
             matchWorker_ = std::thread([this] { RunMatchReads(); });
         }
 
+        bool IsWantedLocked(const std::string& playerId) const {
+            return std::find(wanted_.begin(), wanted_.end(), playerId) != wanted_.end();
+        }
+
         // A click goes to the front of the next read; roster players join its end.
         bool QueueLocked(const std::string& playerId, bool first) {
             EnsureWorkersLocked();
             if (inFlight_.contains(playerId)) return false;
-            sightings_.erase(playerId);
+            patient_.erase(playerId);
             const auto queued = std::find(wanted_.begin(), wanted_.end(), playerId);
             if (!first) {
                 if (queued != wanted_.end()) return false;
@@ -283,15 +288,14 @@ namespace {
             return true;
         }
 
-        void QueueSightingLocked(const std::string& playerId, const Clock::time_point now) {
-            if (!QueueLocked(playerId, false)) return;
-            if (sightings_.empty()) sightingDueAt_ = now + kSightingWait;
-            sightings_.insert(playerId);
+        void QueuePatientLocked(const std::string& playerId, const Clock::time_point now) {
+            if (IsWantedLocked(playerId) || !QueueLocked(playerId, false)) return;
+            if (patient_.empty()) patientDueAt_ = now + kPatientWait;
+            patient_.insert(playerId);
         }
 
         Clock::time_point NextReadAtLocked() const {
-            const Clock::time_point due = std::max(settleAt_, nextReadAt_);
-            return sightings_.size() == wanted_.size() ? std::max(due, sightingDueAt_) : due;
+            return patient_.size() == wanted_.size() ? std::max(nextReadAt_, patientDueAt_) : nextReadAt_;
         }
 
         // Match data names no cheaters, so the open match's players are flagged from their
@@ -433,7 +437,7 @@ namespace {
                     wanted_.erase(wanted_.begin(), wanted_.begin() + static_cast<std::ptrdiff_t>(count));
                     inFlight_.insert(batch.begin(), batch.end());
                     for (const std::string& playerId : batch) {
-                        sightings_.erase(playerId);
+                        patient_.erase(playerId);
                     }
                     nextReadAt_ = Clock::now() + kLobbyInterval;
                 }
@@ -537,11 +541,10 @@ namespace {
         std::unordered_set<std::string> roster_;
         // Players waiting for the next lobby read, in the order they go out.
         std::deque<std::string> wanted_;
-        // The queued players who are only being sighted (kSightingWait).
-        std::unordered_set<std::string> sightings_;
-        Clock::time_point sightingDueAt_;
+        // The queued players a read is not started for yet (kPatientWait).
+        std::unordered_set<std::string> patient_;
+        Clock::time_point patientDueAt_;
         std::unordered_set<std::string> inFlight_;
-        Clock::time_point settleAt_;
         Clock::time_point nextReadAt_;
         std::optional<std::string> pendingMatch_;
         std::uint64_t matchGeneration_ = 0;
