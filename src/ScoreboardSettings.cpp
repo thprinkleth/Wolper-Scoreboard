@@ -196,6 +196,7 @@ namespace {
         state.toggleKey.store(DefaultToggleKey, std::memory_order_relaxed);
         state.holdKey.store(DefaultHoldKey, std::memory_order_relaxed);
         state.switchTabKey.store(DefaultSwitchTabKey, std::memory_order_relaxed);
+        state.undoKey = DefaultUndoKey;
     }
 
     void Load(const Json& root) {
@@ -308,6 +309,8 @@ namespace {
             ReadValue(*keybinds, "scoreboardToggle", toggleKey);
             ReadValue(*keybinds, "scoreboardHold", holdKey);
             ReadValue(*keybinds, "scoreboardSwitchTab", switchTabKey);
+            ReadValue(*keybinds, "scoreboardUndo", state.undoKey);
+            state.undoKey = ClampBinding(state.undoKey);
         }
 
         state.customScale = std::clamp(state.customScale, MinimumScale, MaximumScale);
@@ -388,6 +391,7 @@ namespace {
         keybinds["scoreboardToggle"] = state.toggleKey.load(std::memory_order_relaxed);
         keybinds["scoreboardHold"] = state.holdKey.load(std::memory_order_relaxed);
         keybinds["scoreboardSwitchTab"] = state.switchTabKey.load(std::memory_order_relaxed);
+        keybinds["scoreboardUndo"] = state.undoKey;
     }
 } // namespace
 

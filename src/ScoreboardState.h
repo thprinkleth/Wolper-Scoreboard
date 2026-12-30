@@ -154,6 +154,7 @@ namespace ScoreboardProduct {
     inline constexpr int DefaultToggleKey = InputBinding::Unbound;
     inline constexpr int DefaultHoldKey = VK_TAB;
     inline constexpr int DefaultSwitchTabKey = 'R';
+    inline constexpr int DefaultUndoKey = InputBinding::Ctrl | 'Z';
 
     constexpr StatColumnList DefaultStatColumns() {
         return {{
@@ -292,6 +293,7 @@ namespace ScoreboardProduct {
         std::atomic_int toggleKey{DefaultToggleKey};
         std::atomic_int holdKey{DefaultHoldKey};
         std::atomic_int switchTabKey{DefaultSwitchTabKey};
+        int undoKey = DefaultUndoKey;
     };
 
     ColorPalette PaletteForPreset(ThemePreset preset);

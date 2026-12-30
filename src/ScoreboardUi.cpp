@@ -174,20 +174,23 @@ namespace ScoreboardUi {
         ImGui::PushID("Scoreboard");
         const bool closeMenu = RenderSection();
         ImGui::PopID();
-        return ProductExtension::Rendered | (closeMenu ? ProductExtension::CloseMenu : 0);
+        return ProductUiSupport::RebindResult() | (closeMenu ? ProductExtension::CloseMenu : 0);
     }
 
     std::uint32_t __cdecl RenderKeybinds(ImGuiContext* context, const int accent, ImGuiMemAllocFunc allocate, ImGuiMemFreeFunc free, void* userData) {
         if (!context) return 0;
         ProductUiSupport::ImGuiHostContext host(context, accent, allocate, free, userData);
         ImGui::PushID("ScoreboardBinds");
-        UiWidgets::BeginSection("Scoreboard");
+        UiWidgets::BeginSection("In a match");
         int toggleKey = state.toggleKey.load(std::memory_order_relaxed);
         int holdKey = state.holdKey.load(std::memory_order_relaxed);
         int switchTabKey = state.switchTabKey.load(std::memory_order_relaxed);
         UiWidgets::KeybindRow("Show or hide the scoreboard", "scoreboardToggle", toggleKey);
         UiWidgets::KeybindRow("Show the scoreboard while held", "scoreboardHold", holdKey);
         UiWidgets::KeybindRow("Switch between Stats and Loadouts", "scoreboardSwitchTab", switchTabKey);
+        UiWidgets::EndSection();
+        UiWidgets::BeginSection("Scoreboard editor");
+        UiWidgets::KeybindRow("Undo", "scoreboardUndo", state.undoKey, nullptr, UiWidgets::HotkeyKind::Page);
         UiWidgets::EndSection();
         state.toggleKey.store(toggleKey, std::memory_order_relaxed);
         state.holdKey.store(holdKey, std::memory_order_relaxed);

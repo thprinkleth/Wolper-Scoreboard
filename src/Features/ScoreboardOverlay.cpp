@@ -495,14 +495,15 @@ namespace {
             ImGui::SameLine(0.0f, 12.0f);
 
             // Ctrl+Z in the share code field undoes typing there instead.
-            const bool undoPressed = ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z) && !ImGui::GetIO().WantTextInput;
+            static InputBinding::Press undoKey;
+            const bool undoPressed = undoKey.Pressed(state.undoKey) && !ImGui::GetIO().WantTextInput;
             ImGui::BeginDisabled(g_customize.history.empty());
             if ((UiWidgets::Button("Revert") || undoPressed) && !g_customize.history.empty()) {
                 RestoreSnapshot(state, g_customize.history.back());
                 g_customize.history.pop_back();
                 g_customize.settled = CaptureSnapshot(state);
             }
-            ImGui::SetItemTooltip("Ctrl+Z");
+            if (state.undoKey != InputBinding::Unbound) ImGui::SetItemTooltip("%s", InputBinding::Name(state.undoKey).c_str());
             ImGui::EndDisabled();
             ImGui::SameLine();
             if (UiWidgets::Button("Reset", ImVec2(0.0f, 0.0f), UiWidgets::ButtonKind::Danger)) {
