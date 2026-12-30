@@ -2378,7 +2378,7 @@ namespace {
             }
             UiWidgets::SwitchRow("Average Elo in rails", &state.showTeamAvgElo);
             UiWidgets::SwitchRow("Team totals", &state.showTeamTotals);
-            UiWidgets::SliderRow("inlineTeamTint", "Team tint", &state.teamTint, 0.0f, 1.0f, "%.2f");
+            UiWidgets::SliderRow("inlineTeamTint", "Team tint", &state.teamTint, 0.0f, 1.0f, UiWidgets::PercentText);
             if (UiWidgets::ColorRow("inlineAllyColor", "Allies color", state.colors.allyColor, false)) {
                 state.themePreset = ScoreboardProduct::ThemePreset::Custom;
             }

@@ -545,7 +545,7 @@ namespace {
                 if (UiWidgets::SegmentedRow("custPreset", "Preset", kPresets, ThemePresetCount, &preset)) {
                     ApplyThemePreset(state, static_cast<ThemePreset>(preset));
                 }
-                UiWidgets::SliderRow("custTeamTint", "Team tint", &state.teamTint, 0.0f, 1.0f, "%.2f");
+                UiWidgets::SliderRow("custTeamTint", "Team tint", &state.teamTint, 0.0f, 1.0f, UiWidgets::PercentText);
                 UiWidgets::SwitchRow("Colorize stat numbers", &state.colors.colorizeStats);
                 UiWidgets::SwitchRow("Highlight match best", &state.highlightBest);
                 static constexpr const char* kNums[] = {"115,658", "115.7k"};
@@ -569,14 +569,14 @@ namespace {
                 static constexpr const char* kScaleModes[] = {"Auto", "Custom"};
                 EnumSegmentedRow("custScaleMode", "Scale mode", kScaleModes, ScaleModeCount, state.scaleMode);
                 if (OverlayMenuTheme::BeginReveal("custScaleRev", state.scaleMode == ScaleMode::Custom)) {
-                    UiWidgets::SliderRow("custScale", "Scale", &state.customScale, MinimumScale, MaximumScale, "%.2fx");
+                    UiWidgets::SliderRow("custScale", "Scale", &state.customScale, MinimumScale, MaximumScale, UiWidgets::PercentText);
                     OverlayMenuTheme::EndReveal();
                 }
-                UiWidgets::SliderRow("custWidth", "Table width", &state.widthScale, MinimumWidthScale, MaximumWidthScale, "%.2fx");
+                UiWidgets::SliderRow("custWidth", "Table width", &state.widthScale, MinimumWidthScale, MaximumWidthScale, UiWidgets::PercentText);
                 static constexpr const char* kDensity[] = {"Compact", "Standard", "Spacious"};
                 EnumSegmentedRow("custDensity", "Row height", kDensity, RowDensityCount, state.rowDensity);
                 UiWidgets::SliderRow("custRound", "Corner radius", &state.cornerRounding, 0.0f, MaximumCornerRounding, "%.0f px");
-                UiWidgets::SliderRow("custOpacity", "Opacity", &state.opacity, MinimumOpacity, 1.0f, "%.2f");
+                UiWidgets::SliderRow("custOpacity", "Opacity", &state.opacity, MinimumOpacity, 1.0f, UiWidgets::PercentText);
                 static constexpr const char* kAnchors[] = {"Top", "Center", "Bottom"};
                 int anchor = state.position.y < 0.38f ? 0 : (state.position.y > 0.62f ? 2 : 1);
                 if (UiWidgets::SegmentedRow("custAnchor", "Anchor", kAnchors, 3, &anchor)) {
