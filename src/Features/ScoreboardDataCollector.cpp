@@ -438,6 +438,7 @@ void CollectScoreboardData() {
         entry.killStreak = std::max(0, repInfo->r_nKillstreak);
         entry.isLocal = local;
         entry.isBot = repInfo->bBot;
+        entry.isDead = pawn->Health <= 0 || pawn->r_DeathInfo.bDead;
         entry.isAlly = repInfo->r_TaskForce ? repInfo->r_TaskForce->TeamIndex == localTeam : local;
         ScoreboardMute::UpdatePlayer(entry, repInfo->PlayerName, repInfo->r_nPlayerId);
         ReadLoadout(repInfo, entry);

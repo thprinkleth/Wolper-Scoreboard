@@ -50,6 +50,7 @@ namespace Scoreboard {
         bool isAlly = false;
         bool isLocal = false;
         bool isBot = false;
+        bool isDead = false;
         // Public draft hides non-cheater enemies behind a redacted row.
         bool redacted = false;
         // A Tempest Stats match line the game hid; without a name nobody has named it yet.
