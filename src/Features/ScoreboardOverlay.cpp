@@ -358,6 +358,10 @@ namespace {
                 return "Cards";
             case StatColumn::Items:
                 return "Items";
+            case StatColumn::HitRate:
+                return "Hit rate";
+            case StatColumn::HeadshotRate:
+                return "Headshots";
         }
         return "";
     }

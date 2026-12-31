@@ -15,6 +15,7 @@
 #include "src/Features/ScoreboardOverlay.h"
 #include "src/Features/ScoreboardCombatStats.h"
 #include "src/Features/ScoreboardFormat.h"
+#include "src/Features/ScoreboardHitCounter.h"
 #include "src/Features/ScoreboardMute.h"
 #include "src/Overlay/ChampionPortraits.h"
 #include "src/Features/PlayerProfileClient.h"
@@ -28,21 +29,26 @@ namespace {
     constexpr ULONGLONG kHiddenRefreshIntervalMs = 1000;
     // Each pawn replicates its last 32 hit and heal events, so a poll must come
     // before a fight adds more than that: 250 ms leaves room for 128 a second.
-    constexpr ULONGLONG kHealingPollIntervalMs = 250;
+    constexpr ULONGLONG kEventPollIntervalMs = 250;
+    // Telling whose shot a hit was takes their times closer together.
+    constexpr ULONGLONG kHitPollIntervalMs = 50;
     constexpr ULONGLONG kCauterizeScanIntervalMs = 2000;
     constexpr unsigned long kFuncNative = 0x400;
     ULONGLONG g_lastScoreboardRefreshTick = 0;
     bool g_lastRefreshVisible = false;
 
-    struct HealingObservation {
+    struct PlayerObservation {
         const ATgRepInfo_Player* identity = nullptr;
+        Scoreboard::CombatStats::EventCursor cursor;
         Scoreboard::CombatStats::SelfHealing healing;
+        Scoreboard::HitCounter hits;
     };
-    std::unordered_map<int, HealingObservation> g_selfHealing;
-    const AWorldInfo* g_healingWorld = nullptr;
-    const AGameReplicationInfo* g_healingGame = nullptr;
-    float g_healingGameTime = 0.0f;
-    ULONGLONG g_lastHealingPoll = 0;
+    std::unordered_map<int, PlayerObservation> g_observations;
+    bool g_countHits = false;
+    const AWorldInfo* g_observedWorld = nullptr;
+    const AGameReplicationInfo* g_observedGame = nullptr;
+    float g_observedGameTime = 0.0f;
+    ULONGLONG g_lastEventPoll = 0;
 
     UTgEffect_TimeBasedScaling* g_cachedCautEffect = nullptr;
     int g_cachedCautEffectIndex = -1;
@@ -174,25 +180,25 @@ namespace {
         return std::clamp(percent, 0, 100);
     }
 
-    void ObserveSelfHealing(ULONGLONG now) {
-        if (g_lastHealingPoll && now - g_lastHealingPoll < kHealingPollIntervalMs) return;
+    void ObserveEvents(ULONGLONG now) {
+        if (g_lastEventPoll && now - g_lastEventPoll < (g_countHits ? kHitPollIntervalMs : kEventPollIntervalMs)) return;
         auto* world = GameContext::WorldInfo;
         if (!GameContext::isInGame.load(std::memory_order_acquire) || !world) return;
 
         const float gameTime = world->TimeSeconds;
         if (!std::isfinite(gameTime)) return;
-        const float elapsed = g_lastHealingPoll ? static_cast<float>(now - g_lastHealingPoll) / 1000.0f : 0.0f;
-        if (world != g_healingWorld || world->GRI != g_healingGame || gameTime < g_healingGameTime || gameTime - g_healingGameTime > elapsed + 2.0f) {
-            g_selfHealing.clear();
+        const float elapsed = g_lastEventPoll ? static_cast<float>(now - g_lastEventPoll) / 1000.0f : 0.0f;
+        if (world != g_observedWorld || world->GRI != g_observedGame || gameTime < g_observedGameTime || gameTime - g_observedGameTime > elapsed + 2.0f) {
+            g_observations.clear();
         } else if (elapsed > 2.0f) {
             // Loading/enabling after a gap must not count retained events twice.
-            for (auto& [index, observation] : g_selfHealing)
-                observation.healing.ForgetQueue();
+            for (auto& [index, observation] : g_observations)
+                observation.cursor.Forget();
         }
-        g_healingWorld = world;
-        g_healingGame = world->GRI;
-        g_healingGameTime = gameTime;
-        g_lastHealingPoll = now;
+        g_observedWorld = world;
+        g_observedGame = world->GRI;
+        g_observedGameTime = gameTime;
+        g_lastEventPoll = now;
 
         ReadableMemory::RegionCache memory;
         int visited = 0;
@@ -204,13 +210,16 @@ namespace {
                 auto* repInfo = static_cast<ATgRepInfo_Player*>(pawn->PlayerReplicationInfo);
                 if (!pawn->r_CloneParentPRI && memory.IsReadable(repInfo, sizeof(ATgRepInfo_Player)) && repInfo->IsA(ATgRepInfo_Player::StaticClass()) && repInfo->r_TaskForce) {
                     const int index = repInfo->ObjectInternalInteger;
-                    if (index >= 0 && (g_selfHealing.contains(index) || g_selfHealing.size() < 64)) {
-                        auto& observation = g_selfHealing[index];
-                        if (observation.identity != repInfo) observation = {repInfo, {}};
-                        observation.healing.Observe(pawn->ObjectInternalInteger, pawn->r_nPawnId, pawn->r_nFlashQueIndex, pawn->r_nFirstValidFlashEventIdx, [pawn](unsigned slot) {
+                    if (index >= 0 && (g_observations.contains(index) || g_observations.size() < 64)) {
+                        auto& observation = g_observations[index];
+                        if (observation.identity != repInfo) observation = {.identity = repInfo};
+                        const auto events = observation.cursor.Advance(pawn->ObjectInternalInteger, pawn->r_nPawnId, pawn->r_nFlashQueIndex, pawn->r_nFirstValidFlashEventIdx);
+                        for (long long sequence = events.first; sequence <= events.last; ++sequence) {
+                            const auto slot = static_cast<size_t>(sequence % 32);
                             const FVector& payload = pawn->r_vFlashLocation[slot];
-                            return Scoreboard::CombatStats::HealEvent{static_cast<std::uint32_t>(pawn->r_nFlashEvent[slot]), payload.X, payload.Z};
-                        });
+                            observation.healing.Add({static_cast<std::uint32_t>(pawn->r_nFlashEvent[slot]), payload.X, payload.Z}, pawn->r_nPawnId);
+                        }
+                        if (g_countHits) observation.hits.Observe(memory, pawn, repInfo, events, gameTime);
                     }
                 }
             }
@@ -371,7 +380,7 @@ void CollectScoreboardData() {
 
     const ULONGLONG now = GetTickCount64();
     // Event capture keeps running when closed, independently of UI/profile refresh.
-    ObserveSelfHealing(now);
+    ObserveEvents(now);
     const bool visible = IsScoreboardVisible();
     // Opening the scoreboard refreshes at once instead of showing hidden-rate data.
     const bool opened = visible && !g_lastRefreshVisible;
@@ -440,9 +449,10 @@ void CollectScoreboardData() {
         entry.damageDealt = ScoreValue(repInfo, ESCORE_TYPE::STYPE_PLAYER_DMG);
         entry.damageTaken = Scoreboard::CombatStats::EstimateDamageTaken(ScoreValue(repInfo, ESCORE_TYPE::STYPE_DAMAGETAKEN), entry.deaths);
         entry.healingDone = ScoreValue(repInfo, ESCORE_TYPE::STYPE_HEALING);
-        if (const auto observed = g_selfHealing.find(repInfo->ObjectInternalInteger); observed != g_selfHealing.end() && observed->second.identity == repInfo) {
+        if (const auto observed = g_observations.find(repInfo->ObjectInternalInteger); observed != g_observations.end() && observed->second.identity == repInfo) {
             entry.selfHealing = observed->second.healing.Total();
-            entry.selfHealingObserved = observed->second.healing.IsObserved();
+            entry.selfHealingObserved = observed->second.cursor.IsObserving();
+            entry.hitCounts = observed->second.hits.Counts();
         }
         entry.shielding = ScoreValue(repInfo, ESCORE_TYPE::STYPE_DMG_MITIGATED);
         entry.objectiveTime = ScoreValue(repInfo, ESCORE_TYPE::STYPE_OBJ_ASSISTS);
@@ -477,13 +487,20 @@ void CollectScoreboardData() {
     Scoreboard::DataStore::Get().UpdateFromGameThread(std::move(snapshot));
 }
 
+void UpdateHitCounting() {
+    using namespace ScoreboardProduct;
+    const auto countsHits = [](const StatColumnConfig& column) { return column.visible && (column.id == StatColumn::HitRate || column.id == StatColumn::HeadshotRate); };
+    const auto showsHits = [&](const ScoreboardTab& tab) { return std::any_of(tab.columns.begin(), tab.columns.end(), countsHits); };
+    g_countHits = state.layoutStyle.load(std::memory_order_relaxed) != LayoutStyle::Legacy && std::any_of(state.tabs.begin(), state.tabs.end(), showsHits);
+}
+
 void ResetScoreboardData() {
     ScoreboardMute::Reset();
-    g_selfHealing.clear();
-    g_healingWorld = nullptr;
-    g_healingGame = nullptr;
-    g_healingGameTime = 0.0f;
-    g_lastHealingPoll = 0;
+    g_observations.clear();
+    g_observedWorld = nullptr;
+    g_observedGame = nullptr;
+    g_observedGameTime = 0.0f;
+    g_lastEventPoll = 0;
     g_cachedCautEffect = nullptr;
     g_cachedCautEffectIndex = -1;
     g_cautWorld = nullptr;

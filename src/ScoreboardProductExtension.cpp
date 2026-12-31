@@ -125,13 +125,19 @@ namespace {
             return;
         }
         // Ready before the first draft.
-        static std::once_flag cheatersRead;
-        std::call_once(cheatersRead, RefreshCheaters);
+        static std::once_flag firstUpdate;
+        std::call_once(firstUpdate, [] {
+            RefreshCheaters();
+            UpdateHitCounting();
+        });
         // Before any draft, so its first lobby update is seen.
         LobbyUpdates::EnsureInstalled();
         DraftRoster::EnsureInstalled();
         const bool scoreboardCustomized = ConsumeScoreboardCustomizeEnded();
-        if (ProductRuntimeContext::ConsumeMenuClosed() || scoreboardCustomized) SaveSettings();
+        if (ProductRuntimeContext::ConsumeMenuClosed() || scoreboardCustomized) {
+            SaveSettings();
+            UpdateHitCounting();
+        }
         if (update.sessionEnded || update.matchEnded) ResetState();
         if (update.inDraft && !g_wasDraft && !update.sessionEnded) {
             ResetScoreboardData();

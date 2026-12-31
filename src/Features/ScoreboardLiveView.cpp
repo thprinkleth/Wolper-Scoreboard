@@ -107,6 +107,8 @@ namespace {
         Ping,
         Cards,
         Items,
+        HitRate,
+        HeadshotRate,
     };
 
     struct DisplayColumn {
@@ -147,6 +149,10 @@ namespace {
                 return {DisplayColumnKind::Cards, "Cards", 180.0f};
             case StatColumn::Items:
                 return {DisplayColumnKind::Items, "Items", 140.0f};
+            case StatColumn::HitRate:
+                return {DisplayColumnKind::HitRate, "Hit rate", 60.0f};
+            case StatColumn::HeadshotRate:
+                return {DisplayColumnKind::HeadshotRate, "Headshots", 76.0f};
         }
         return {DisplayColumnKind::Credits, "Credits", 68.0f};
     }
@@ -195,6 +201,12 @@ namespace {
                 return true;
             case DisplayColumnKind::Items:
                 out = StatColumn::Items;
+                return true;
+            case DisplayColumnKind::HitRate:
+                out = StatColumn::HitRate;
+                return true;
+            case DisplayColumnKind::HeadshotRate:
+                out = StatColumn::HeadshotRate;
                 return true;
         }
         return false;
@@ -316,7 +328,7 @@ namespace {
         }
 
         constexpr DisplayColumnKind kShedOrder[] = {
-            DisplayColumnKind::Elo, DisplayColumnKind::Rank, DisplayColumnKind::Objective, DisplayColumnKind::Shielding, DisplayColumnKind::Credits, DisplayColumnKind::Talent, DisplayColumnKind::Ping, DisplayColumnKind::Healing, DisplayColumnKind::Items, DisplayColumnKind::Damage, DisplayColumnKind::Cards,
+            DisplayColumnKind::Elo, DisplayColumnKind::Rank, DisplayColumnKind::HeadshotRate, DisplayColumnKind::HitRate, DisplayColumnKind::Objective, DisplayColumnKind::Shielding, DisplayColumnKind::Credits, DisplayColumnKind::Talent, DisplayColumnKind::Ping, DisplayColumnKind::Healing, DisplayColumnKind::Items, DisplayColumnKind::Damage, DisplayColumnKind::Cards,
         };
         for (const DisplayColumnKind candidate : kShedOrder) {
             if (FixedSpan(columns) + kMinimumPlayerWidth <= availableWidth || columns.size() <= 2) break;
@@ -344,6 +356,16 @@ namespace {
         return height;
     }
 
+    // In percent, or -1 while there is too little to tell.
+    double HitRate(const Scoreboard::HitCounts& counts) {
+        return counts.shots >= 20 ? counts.hits * 100.0 / counts.shots : -1.0;
+    }
+
+    // Weapons without headshots never have one.
+    double HeadshotRate(const Scoreboard::HitCounts& counts) {
+        return counts.hits >= 10 && counts.headshots > 0 ? counts.headshots * 100.0 / counts.hits : -1.0;
+    }
+
     struct Best {
         int credits = 0;
         int kills = 0;
@@ -351,6 +373,8 @@ namespace {
         int damage = 0;
         int shielding = 0;
         int healing = 0;
+        double hitRate = 0.0;
+        double headshotRate = 0.0;
     };
 
     Best BestOf(const std::span<const Scoreboard::PlayerEntry> players) {
@@ -362,11 +386,13 @@ namespace {
             best.damage = std::max(best.damage, player.damageDealt);
             best.shielding = std::max(best.shielding, player.shielding);
             best.healing = std::max(best.healing, player.healingDone);
+            best.hitRate = std::max(best.hitRate, HitRate(player.hitCounts));
+            best.headshotRate = std::max(best.headshotRate, HeadshotRate(player.hitCounts));
         }
         return best;
     }
 
-    bool IsBest(const int value, const int best) {
+    bool IsBest(const double value, const double best) {
         return ScoreboardProduct::state.highlightBest && best > 0 && value == best;
     }
 
@@ -698,6 +724,20 @@ namespace {
         CenteredText(ImGui::GetFont(), smallSize, left, width, top + bodySize + S(1.0f) + smallSize * 0.5f, palette.textMuted, detail.c_str());
     }
 
+    void DrawRate(ImFont* font, const float size, const float left, const float width, const float centerY, const double rate, const ImU32 color, const ScoreboardTheme::ResolvedPalette& palette) {
+        if (rate < 0.0) {
+            CenteredText(ImGui::GetFont(), size, left, width, centerY, palette.textFaint, "--");
+            return;
+        }
+        Text text;
+        std::snprintf(text.value, sizeof(text.value), "%.1f%%", rate);
+        CenteredText(font, size, left, width, centerY, color, text.c_str());
+    }
+
+    void RateCell(const float left, const float width, const float centerY, const double rate, const bool best, const ScoreboardTheme::ResolvedPalette& palette) {
+        DrawRate(best ? OverlayMenuTheme::StrongFont() : ImGui::GetFont(), S(kBodyFontSize), left, width, centerY, rate, best ? palette.bestStat : palette.text, palette);
+    }
+
     void KdaCell(const float left, const float width, const float centerY, const Scoreboard::PlayerEntry& player, const bool bestKills, const ScoreboardTheme::ResolvedPalette& palette) {
         const ScoreboardProduct::State& state = ScoreboardProduct::state;
         ImFont* strong = OverlayMenuTheme::StrongFont();
@@ -920,6 +960,16 @@ namespace {
                 const float size = FittedSlotSize(width - S(10.0f), Scoreboard::ItemSlotCount, baseSlotSize, slotGap);
                 const float rowW = ScoreboardLoadoutView::SlotRowWidth(Scoreboard::ItemSlotCount, size, slotGap);
                 ScoreboardLoadoutView::ItemsAt(player, ImVec2(left + (width - rowW) * 0.5f, centerY - size * 0.5f), size, slotGap, g_scale, table.interactive, state.showLoadoutPlaceholders);
+                break;
+            }
+            case DisplayColumnKind::HitRate: {
+                const double rate = HitRate(player.hitCounts);
+                RateCell(left, width, centerY, rate, IsBest(rate, table.best.hitRate), p);
+                break;
+            }
+            case DisplayColumnKind::HeadshotRate: {
+                const double rate = HeadshotRate(player.hitCounts);
+                RateCell(left, width, centerY, rate, IsBest(rate, table.best.headshotRate), p);
                 break;
             }
         }
@@ -1166,6 +1216,7 @@ namespace {
         long long damage = 0;
         long long shielding = 0;
         long long healing = 0;
+        Scoreboard::HitCounts hitCounts;
     };
 
     TeamTotals ComputeTeamTotals(const TeamView& team, const TableContext& table) {
@@ -1180,6 +1231,8 @@ namespace {
             totals.damage += player->damageDealt;
             totals.shielding += player->shielding;
             totals.healing += player->healingDone;
+            totals.hitCounts.shots += player->hitCounts.shots;
+            totals.hitCounts.hits += player->hitCounts.hits;
         }
         return totals;
     }
@@ -1259,6 +1312,11 @@ namespace {
             case DisplayColumnKind::Healing:
                 CenteredText(font, fontSize, left, width, centerY, p.colorizeStats ? ScoreboardTheme::Healing : p.text, FormatStatNumber(totals.healing, font, fontSize, width).c_str());
                 break;
+            case DisplayColumnKind::HitRate:
+                DrawRate(font, fontSize, left, width, centerY, HitRate(totals.hitCounts), p.text, p);
+                break;
+            // Hits of weapons without headshots would water down a team's share.
+            case DisplayColumnKind::HeadshotRate:
             case DisplayColumnKind::Elo:
             case DisplayColumnKind::Rank:
             case DisplayColumnKind::Talent:
@@ -2498,7 +2556,7 @@ namespace {
         mock.modeName = "Siege";
         mock.matchId = 1283280448;
 
-        auto makePlayer = [](const char* id, const char* name, const char* champ, bool ally, bool local, int party, int lvl, float elo, int k, int d, int a, int cred, int obj, int dmg, long long taken, int shld, int heal, long long selfHeal, int ping, int streak, int talent, std::array<Scoreboard::LoadoutSlot, 5> cards, std::array<Scoreboard::LoadoutSlot, 4> items) {
+        auto makePlayer = [](const char* id, const char* name, const char* champ, bool ally, bool local, int party, int lvl, float elo, int k, int d, int a, int cred, int obj, int dmg, long long taken, int shld, int heal, long long selfHeal, int ping, int streak, int talent, Scoreboard::HitCounts hitCounts, std::array<Scoreboard::LoadoutSlot, 5> cards, std::array<Scoreboard::LoadoutSlot, 4> items) {
             Scoreboard::PlayerEntry p;
             p.playerId = id;
             p.name = name;
@@ -2524,22 +2582,23 @@ namespace {
             p.pingMs = ping;
             p.killStreak = streak;
             p.talentId = talent;
+            p.hitCounts = hitCounts;
             p.cards = cards;
             p.items = items;
             return p;
         };
 
-        mock.players.push_back(makePlayer("101", "Player 1", "Evie", true, true, 1, 412, 112.0f, 17, 10, 10, 4085, 40, 115658, 62400, 0, 0, 11200, 38, 6, 16371, {{{11416, 5}, {11886, 4}, {12220, 3}, {14770, 2}, {12852, 1}}}, {{{11723, 3}, {11826, 2}, {11683, 1}, {0, 0}}}));
-        mock.players.push_back(makePlayer("102", "Player 3", "Ash", true, false, 1, 287, 95.0f, 11, 12, 10, 4115, 193, 69559, 128400, 63072, 0, 0, 44, 0, 18388, {{{18336, 5}, {18340, 4}, {18345, 3}, {18350, 2}, {18380, 1}}}, {{{11683, 3}, {11646, 2}, {0, 0}, {0, 0}}}));
-        mock.players.push_back(makePlayer("103", "Player 4", "Ying", true, false, 0, 194, 78.0f, 3, 13, 25, 3827, 94, 52340, 49100, 0, 77215, 14800, 52, 0, 16367, {{{13385, 5}, {13387, 4}, {13388, 3}, {13392, 2}, {15069, 1}}}, {{{11723, 3}, {11646, 2}, {11826, 1}, {0, 0}}}));
-        mock.players.push_back(makePlayer("104", "Player 2", "Drogoz", true, false, 0, 320, 101.0f, 9, 13, 11, 3570, 21, 76222, 58200, 0, 0, 0, 68, 0, 16364, {{{14065, 5}, {14079, 4}, {14090, 3}, {14096, 2}, {14100, 1}}}, {{{11723, 2}, {11826, 2}, {0, 0}, {0, 0}}}));
-        mock.players.push_back(makePlayer("105", "Player 5", "Pip", true, false, 0, 158, 72.0f, 4, 10, 13, 3009, 20, 65365, 44900, 0, 34120, 9600, 81, 0, 16376, {{{11302, 5}, {12008, 3}, {12653, 3}, {13377, 2}, {14630, 2}}}, {{{11723, 2}, {11683, 1}, {0, 0}, {0, 0}}}));
+        mock.players.push_back(makePlayer("101", "Player 1", "Evie", true, true, 1, 412, 112.0f, 17, 10, 10, 4085, 40, 115658, 62400, 0, 0, 11200, 38, 6, 16371, {102, 49, 0}, {{{11416, 5}, {11886, 4}, {12220, 3}, {14770, 2}, {12852, 1}}}, {{{11723, 3}, {11826, 2}, {11683, 1}, {0, 0}}}));
+        mock.players.push_back(makePlayer("102", "Player 3", "Ash", true, false, 1, 287, 95.0f, 11, 12, 10, 4115, 193, 69559, 128400, 63072, 0, 0, 44, 0, 18388, {222, 135, 0}, {{{18336, 5}, {18340, 4}, {18345, 3}, {18350, 2}, {18380, 1}}}, {{{11683, 3}, {11646, 2}, {0, 0}, {0, 0}}}));
+        mock.players.push_back(makePlayer("103", "Player 4", "Ying", true, false, 0, 194, 78.0f, 3, 13, 25, 3827, 94, 52340, 49100, 0, 77215, 14800, 52, 0, 16367, {619, 180, 0}, {{{13385, 5}, {13387, 4}, {13388, 3}, {13392, 2}, {15069, 1}}}, {{{11723, 3}, {11646, 2}, {11826, 1}, {0, 0}}}));
+        mock.players.push_back(makePlayer("104", "Player 2", "Drogoz", true, false, 0, 320, 101.0f, 9, 13, 11, 3570, 21, 76222, 58200, 0, 0, 0, 68, 0, 16364, {154, 52, 0}, {{{14065, 5}, {14079, 4}, {14090, 3}, {14096, 2}, {14100, 1}}}, {{{11723, 2}, {11826, 2}, {0, 0}, {0, 0}}}));
+        mock.players.push_back(makePlayer("105", "Player 5", "Pip", true, false, 0, 158, 72.0f, 4, 10, 13, 3009, 20, 65365, 44900, 0, 34120, 9600, 81, 0, 16376, {171, 84, 0}, {{{11302, 5}, {12008, 3}, {12653, 3}, {13377, 2}, {14630, 2}}}, {{{11723, 2}, {11683, 1}, {0, 0}, {0, 0}}}));
 
-        mock.players.push_back(makePlayer("201", "Player 7", "Fernando", false, false, 2, 504, 108.0f, 11, 8, 19, 5115, 53, 81873, 152300, 189504, 0, 8400, 41, 0, 16380, {{{11317, 5}, {11593, 4}, {11630, 4}, {12526, 1}, {12809, 1}}}, {{{11723, 3}, {11683, 3}, {11646, 2}, {11826, 1}}}));
-        mock.players.push_back(makePlayer("202", "Player 8", "Grover", false, false, 0, 389, 99.0f, 6, 4, 32, 4823, 163, 38491, 46800, 0, 174312, 22400, 35, 5, 16389, {{{11561, 5}, {12282, 4}, {12334, 3}, {12954, 2}, {14193, 1}}}, {{{11723, 3}, {11646, 2}, {11826, 2}, {0, 0}}}));
-        mock.players.push_back(makePlayer("203", "Player 6", "Androxus", false, false, 2, 621, 118.0f, 20, 9, 13, 4149, 53, 82002, 61000, 0, 0, 0, 49, 7, 16368, {{{11928, 5}, {13290, 4}, {13293, 3}, {13316, 2}, {0, 0}}}, {{{11826, 3}, {11683, 2}, {11723, 1}, {0, 0}}}));
-        mock.players.push_back(makePlayer("204", "Player 9", "Skye", false, false, 0, 275, 86.0f, 16, 16, 15, 3720, 48, 78898, 54200, 0, 0, 0, 74, 0, 16374, {{{11422, 5}, {11978, 4}, {12693, 3}, {13148, 2}, {13236, 1}}}, {{{11723, 2}, {11826, 2}, {11683, 1}, {0, 0}}}));
-        mock.players.push_back(makePlayer("205", "Player 10", "Cassie", false, false, 0, 210, 81.0f, 11, 7, 24, 3809, 63, 62977, 48900, 0, 0, 0, 126, 0, 16382, {{{11335, 5}, {12213, 4}, {12342, 3}, {12517, 2}, {12716, 1}}}, {{{11826, 2}, {11683, 2}, {0, 0}, {0, 0}}}));
+        mock.players.push_back(makePlayer("201", "Player 7", "Fernando", false, false, 2, 504, 108.0f, 11, 8, 19, 5115, 53, 81873, 152300, 189504, 0, 8400, 41, 0, 16380, {976, 634, 0}, {{{11317, 5}, {11593, 4}, {11630, 4}, {12526, 1}, {12809, 1}}}, {{{11723, 3}, {11683, 3}, {11646, 2}, {11826, 1}}}));
+        mock.players.push_back(makePlayer("202", "Player 8", "Grover", false, false, 0, 389, 99.0f, 6, 4, 32, 4823, 163, 38491, 46800, 0, 174312, 22400, 35, 5, 16389, {239, 67, 0}, {{{11561, 5}, {12282, 4}, {12334, 3}, {12954, 2}, {14193, 1}}}, {{{11723, 3}, {11646, 2}, {11826, 2}, {0, 0}}}));
+        mock.players.push_back(makePlayer("203", "Player 6", "Androxus", false, false, 2, 621, 118.0f, 20, 9, 13, 4149, 53, 82002, 61000, 0, 0, 0, 49, 7, 16368, {217, 106, 8}, {{{11928, 5}, {13290, 4}, {13293, 3}, {13316, 2}, {0, 0}}}, {{{11826, 3}, {11683, 2}, {11723, 1}, {0, 0}}}));
+        mock.players.push_back(makePlayer("204", "Player 9", "Skye", false, false, 0, 275, 86.0f, 16, 16, 15, 3720, 48, 78898, 54200, 0, 0, 0, 74, 0, 16374, {360, 144, 13}, {{{11422, 5}, {11978, 4}, {12693, 3}, {13148, 2}, {13236, 1}}}, {{{11723, 2}, {11826, 2}, {11683, 1}, {0, 0}}}));
+        mock.players.push_back(makePlayer("205", "Player 10", "Cassie", false, false, 0, 210, 81.0f, 11, 7, 24, 3809, 63, 62977, 48900, 0, 0, 0, 126, 0, 16382, {175, 63, 0}, {{{11335, 5}, {12213, 4}, {12342, 3}, {12517, 2}, {12716, 1}}}, {{{11826, 2}, {11683, 2}, {0, 0}, {0, 0}}}));
 
         return mock;
     }
@@ -2660,7 +2719,9 @@ namespace ScoreboardLiveView {
         // Columns a history does not keep; the rest fill the card, so it keeps its
         // width.
         if (history) {
-            std::erase_if(activeColumns, [](const DisplayColumn& column) { return column.kind == DisplayColumnKind::Talent || column.kind == DisplayColumnKind::Elo || column.kind == DisplayColumnKind::Rank || column.kind == DisplayColumnKind::Credits || column.kind == DisplayColumnKind::Objective || column.kind == DisplayColumnKind::Ping || IsSlotColumn(column.kind); });
+            std::erase_if(activeColumns, [](const DisplayColumn& column) {
+                return column.kind == DisplayColumnKind::Talent || column.kind == DisplayColumnKind::Elo || column.kind == DisplayColumnKind::Rank || column.kind == DisplayColumnKind::Credits || column.kind == DisplayColumnKind::Objective || column.kind == DisplayColumnKind::Ping || column.kind == DisplayColumnKind::HitRate || column.kind == DisplayColumnKind::HeadshotRate || IsSlotColumn(column.kind);
+            });
         }
         FitColumns(activeColumns, width / scale, !history);
         const bool hasPing = std::any_of(activeColumns.begin(), activeColumns.end(), [](const DisplayColumn& column) { return column.kind == DisplayColumnKind::Ping; });

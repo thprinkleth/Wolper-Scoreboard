@@ -1,4 +1,4 @@
-# Scoreboard damage taken and self healing
+# Scoreboard damage taken, self healing and hit rate
 
 The normal scoreboard pairs damage dealt with estimated damage taken, and
 healing done with observed self healing. The second line is muted and marked
@@ -30,11 +30,12 @@ native calls are introduced.
 
 ## Capture and limits
 
-Capture runs on the existing game-thread update, at most every 50 ms, even
-when the scoreboard is closed. It reads at most 512 linked pawns, retains at
-most 64 player cursors, and consumes at most 32 events per player per poll.
-It does not modify the game's flash queue or add a hook. Render snapshots
-contain values only; no engine pointers cross to the render thread.
+Capture runs on the existing game-thread update, every 250 ms, or every 50 ms
+while a tab shows the hit rate or headshots, even when the scoreboard is closed.
+It reads at most 512 linked pawns, retains at most 64 player cursors, and
+consumes at most 32 events per player per poll. It does not modify the game's
+flash queue or add a hook. Render snapshots contain values only; no engine
+pointers cross to the render thread.
 
 The first observation baselines retained history, and each event is counted
 once. Respawns baseline the new pawn's queue and preserve the player's total.
@@ -46,6 +47,18 @@ Self healing is an observed partial total, not the server's end-of-match
 statistic. Loading late, disabled capture, queue overflow, replication range,
 or healing without a resolvable self source can leave events missing. The
 tooltip states these limits; unobserved data displays `--`.
+
+## Hit rate and headshots
+
+Both columns are off by default, and nothing is counted while no tab shows
+them. `ScoreboardHitCounter` reads the primary fire's events (slot 1) from the
+same queue. The hit rate is the shots that hit an enemy player out of all shots,
+a volley of pellets counted once. Headshots are the share of those hits. The
+server names no shot with a hit and can flash a projectile's shot twice; the
+shared `src/Game/FlashEvents.h` and `src/Game/FireModes.h` settle both.
+
+A cell shows `--` below 20 shots, below 10 hits, or without any headshot, as
+most weapons have none. Only what was seen counts, as for self healing.
 
 Run `.\build-tempest.ps1` and then `.\build-public-tempest.ps1` without arguments from the repository root. Live validation still needs a fresh match comparing
 deaths, self healing, healing from teammates, respawns and consecutive matches.

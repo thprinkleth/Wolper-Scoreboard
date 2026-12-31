@@ -23,6 +23,13 @@ namespace Scoreboard {
         int level = 0;
     };
 
+    // With the primary fire, a volley of pellets once. Counted only while a column shows it.
+    struct HitCounts {
+        int shots = 0;
+        int hits = 0;
+        int headshots = 0;
+    };
+
     struct PlayerEntry {
         std::string playerId;
         std::string name;
@@ -44,6 +51,7 @@ namespace Scoreboard {
         bool selfHealingObserved = false;
         int shielding = 0;
         int objectiveTime = 0;
+        HitCounts hitCounts;
         int credits = 0;
         int pingMs = 0;
         int killStreak = 0;

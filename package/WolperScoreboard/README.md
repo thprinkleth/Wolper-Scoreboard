@@ -5,9 +5,9 @@ replace the game's own. Put it on the same key as the Paladins scoreboard and
 only Wolper's opens.
 
 **Scoreboard**: every player's Elo, rank, talent, credits, K/D/A, objective
-time, damage and damage taken, shielding, healing and self healing, and ping
-live as the match goes on, with team average Elo in the side rails, highlighted
-match bests, and party tags.
+time, damage and damage taken, hit rate, headshots, shielding, healing and self
+healing, and ping live as the match goes on, with team average Elo in the side
+rails, highlighted match bests, and party tags.
 
 **Legacy style**: prefer the scoreboard from version 5.0.0? Set **Style** to
 `Legacy` in the settings for its two team tables with their totals, its profile

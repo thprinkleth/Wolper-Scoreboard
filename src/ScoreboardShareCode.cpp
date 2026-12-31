@@ -24,8 +24,10 @@ namespace {
     constexpr std::uint8_t kFormatV7 = 7;
     constexpr std::uint8_t kFormatV8 = 8;
     constexpr std::uint8_t kFormatV9 = 9;
-    // Codes before version 9 have no Rank column.
+    constexpr std::uint8_t kFormatV10 = 10;
+    // Codes before version 9 have no Rank column, before version 10 no hit rate and headshots.
     constexpr int kColumnCountBeforeV9 = 12;
+    constexpr int kColumnCountBeforeV10 = 13;
     // Column shades travel in whole percent, offset by 100 so they are never negative.
     constexpr int kShadeUnits = 200;
     // Column widths travel in 2 px steps.
@@ -191,7 +193,7 @@ namespace {
 namespace ScoreboardProduct::ShareCode {
     std::string Encode(const State& source) {
         BitWriter writer;
-        writer.Write(kFormatV9, 8);
+        writer.Write(kFormatV10, 8);
 
         writer.Write(static_cast<std::uint32_t>(source.scaleMode), 1);
         writer.WriteQuantized(source.customScale, MinimumScale, MaximumScale, 100.0f, 7);
@@ -237,8 +239,8 @@ namespace ScoreboardProduct::ShareCode {
         if (!raw) return {false, raw.error};
         BitReader reader(raw.bytes.data(), raw.bytes.size());
         const std::uint32_t format = reader.Read(8);
-        if (format < kFormatV1 || format > kFormatV9) return {false, "This scoreboard code was made by a newer version."};
-        const int columnCount = format >= kFormatV9 ? StatColumnCount : kColumnCountBeforeV9;
+        if (format < kFormatV1 || format > kFormatV10) return {false, "This scoreboard code was made by a newer version."};
+        const int columnCount = format >= kFormatV10 ? StatColumnCount : (format == kFormatV9 ? kColumnCountBeforeV10 : kColumnCountBeforeV9);
         // Codes from version 4 on grow with their tabs; AtPaddedEnd checks their
         // length.
         const bool hasTabs = format >= kFormatV4;
