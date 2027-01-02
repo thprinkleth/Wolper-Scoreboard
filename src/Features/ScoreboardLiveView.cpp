@@ -19,6 +19,7 @@
 #include "src/Features/ScoreboardTheme.h"
 #include "src/Features/ScoreboardWidgets.h"
 #include "src/Input/InputBinding.h"
+#include "src/Overlay/Audience.h"
 #include "src/Overlay/OverlayMenuTheme.h"
 #include "src/Overlay/UiColor.h"
 #include "src/Overlay/UiWidgets.h"
@@ -616,8 +617,11 @@ namespace {
 
         // A private profile nobody has named yet reads as Tempest Stats shows it.
         const bool unnamedPrivate = player.privateProfile && player.name.empty();
-        const std::string shownName = player.redacted ? player.name : StreamerMode::PlayerName(player.name, player.isLocal, player.isAlly);
-        const char* name = unnamedPrivate ? "Private profile" : shownName.c_str();
+        StreamerMode::Names names{player.name, player.name};
+        if (unnamedPrivate)
+            names = {"Private profile", "Private profile"};
+        else if (!player.redacted)
+            names = StreamerMode::NamesOf(player.name, player.isLocal, player.isAlly);
         float nameX = x;
         if (unnamedPrivate) {
             ScoreboardWidgets::EyeOffIcon(ImVec2(x, nameY + (bodySize - iconSize) * 0.5f), iconSize, palette.textMuted);
@@ -625,11 +629,11 @@ namespace {
         }
         const ImU32 nameColor = cheater ? OverlayMenuTheme::Palette::Danger : (player.isLocal ? palette.local : (player.isBot || unnamedPrivate || player.redacted ? palette.textMuted : palette.text));
         ImFont* nameFont = player.isLocal ? OverlayMenuTheme::StrongFont() : font;
-        const float fullNameW = TextWidth(nameFont, bodySize, name);
+        const float fullNameW = Audience::NameWidth(names, [&](const char* name) { return TextWidth(nameFont, bodySize, name); });
         const float maxNameW = std::max(S(48.0f), maxRight - nameX - trailingWidth - S(6.0f));
         const float drawnNameW = std::min(fullNameW, maxNameW);
         ImGui::GetWindowDrawList()->PushClipRect(ImVec2(nameX, nameY - S(2.0f)), ImVec2(nameX + drawnNameW, nameY + bodySize + S(2.0f)), true);
-        PutText(nameFont, bodySize, ImVec2(nameX, nameY), nameColor, name);
+        Audience::DrawName(ImGui::GetWindowDrawList(), names, [&](const char* name) { PutText(nameFont, bodySize, ImVec2(nameX, nameY), nameColor, name); });
         ImGui::GetWindowDrawList()->PopClipRect();
 
         const float tagY = nameY + bodySize * 0.5f;
@@ -2079,7 +2083,7 @@ namespace {
         const ScoreboardProduct::State& state = ScoreboardProduct::state;
         const ScoreboardLiveView::History* history = table.history;
         const bool hasMatchInfo = snapshot.isInGame && !snapshot.isInDraft;
-        const bool hasId = state.showMatchId && !StreamerMode::Enabled() && (history ? !history->matchId.empty() : snapshot.matchId != 0);
+        const bool hasId = state.showMatchId && !StreamerMode::HidesFromPlayer() && (history ? !history->matchId.empty() : snapshot.matchId != 0);
         const bool anyDrag = table.editMode && table.editor && table.editor->draggingStat >= 0;
 
         const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -2169,6 +2173,7 @@ namespace {
 
         float rightLimit = maximum.x - S(12.0f);
         if (hasId) {
+            const Audience::Private player(draw);
             Text idNumber;
             if (history) {
                 std::snprintf(idNumber.value, sizeof(idNumber.value), "%s", history->matchId.c_str());

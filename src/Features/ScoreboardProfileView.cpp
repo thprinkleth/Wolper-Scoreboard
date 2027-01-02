@@ -15,6 +15,7 @@
 #include "src/Features/ScoreboardLiveView.h"
 #include "src/Features/ScoreboardTheme.h"
 #include "src/Features/ScoreboardWidgets.h"
+#include "src/Overlay/Audience.h"
 #include "src/Overlay/OverlayMenuTheme.h"
 #include "src/Overlay/PlayerAvatars.h"
 #include "src/Overlay/UiColor.h"
@@ -268,7 +269,7 @@ namespace {
         const LivePlayer live = FindLivePlayer(snapshot.playerId);
         const Profile* profile = snapshot.hasProfile ? &snapshot.profile : nullptr;
         const std::string& name = profile && !profile->name.empty() ? profile->name : snapshot.playerName;
-        const std::string shownName = StreamerMode::PlayerName(name);
+        const StreamerMode::Names names = StreamerMode::NamesOf(name);
         const bool cheater = profile && profile->cheater;
         const float closeSize = S(kCloseButtonSize);
         const ImVec2 closePosition(card.max.x - S(10.0f) - closeSize, top + S(10.0f));
@@ -304,9 +305,9 @@ namespace {
         const float nameSize = S(kNameFontSize);
         const float nameY = top + S(12.0f);
         const float nameRoom = std::max(S(40.0f), closePosition.x - S(6.0f) - left);
-        const float nameWidth = std::min(nameRoom, TextWidth(Strong(), nameSize, shownName.c_str()));
+        const float nameWidth = std::min(nameRoom, Audience::NameWidth(names, [&](const char* text) { return TextWidth(Strong(), nameSize, text); }));
         ImGui::PushClipRect(ImVec2(left, nameY - S(2.0f)), ImVec2(left + nameWidth, nameY + nameSize + S(2.0f)), true);
-        PutText(Strong(), nameSize, ImVec2(left, nameY), cheater ? OverlayMenuTheme::Palette::Danger : card.palette.text, shownName.c_str());
+        Audience::DrawName(draw, names, [&](const char* text) { PutText(Strong(), nameSize, ImVec2(left, nameY), cheater ? OverlayMenuTheme::Palette::Danger : card.palette.text, text); });
         ImGui::PopClipRect();
         ScoreboardWidgets::CopyOnClick("##copyName", ImVec2(left, nameY), ImVec2(left + nameWidth, nameY + nameSize), nameY + nameSize + S(1.0f), card.palette.textMuted, name);
 

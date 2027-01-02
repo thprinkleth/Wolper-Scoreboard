@@ -20,6 +20,7 @@
 #include "src/Features/ScoreboardMute.h"
 #include "src/Features/ScoreboardTheme.h"
 #include "src/Features/ScoreboardWidgets.h"
+#include "src/Overlay/Audience.h"
 #include "src/Overlay/OverlayMenuTheme.h"
 #include "src/Overlay/UiColor.h"
 #include "src/Overlay/UiWidgets.h"
@@ -263,7 +264,7 @@ namespace {
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ScoreboardTheme::Party(player.partyNumber)), "PARTY P%d", player.partyNumber);
         ImGui::Separator();
         for (const Scoreboard::PlayerEntry* member : team) {
-            if (member != &player && member->partyNumber == player.partyNumber) ImGui::TextUnformatted(StreamerMode::PlayerName(member->name, member->isLocal, member->isAlly).c_str());
+            if (member != &player && member->partyNumber == player.partyNumber) Audience::NameText(StreamerMode::NamesOf(member->name, member->isLocal, member->isAlly));
         }
         ImGui::EndTooltip();
     }
@@ -451,7 +452,9 @@ namespace {
         ImGui::PushClipRect(rowStart, ImVec2(std::max(rowStart.x, textRight), rowStart.y + portrait), true);
         ImGui::SetCursorScreenPos(namePosition);
         const ImVec4& nameColor = player.isLocal ? ScoreboardTheme::LocalNameText : (player.isBot || player.redacted ? ScoreboardTheme::MutedText : ScoreboardTheme::NameText);
-        ImGui::TextColored(nameColor, "%s", player.redacted ? player.name.c_str() : StreamerMode::PlayerName(player.name, player.isLocal, player.isAlly).c_str());
+        ImGui::PushStyleColor(ImGuiCol_Text, nameColor);
+        Audience::NameText(player.redacted ? StreamerMode::Names{player.name, player.name} : StreamerMode::NamesOf(player.name, player.isLocal, player.isAlly));
+        ImGui::PopStyleColor();
         if (summary) {
             const float iconWidth = S(kPlatformIconWidth);
             const float iconSize = std::min(S(17.0f), lineHeight - 1.0f);
@@ -532,7 +535,8 @@ namespace {
 
     // "MATCH 1282704781" at the bottom right, copied on click.
     void DrawMatchId(const std::uint32_t matchId, const float width) {
-        if (matchId == 0 || StreamerMode::Enabled()) return;
+        if (matchId == 0 || StreamerMode::HidesFromPlayer()) return;
+        const Audience::Private player(ImGui::GetWindowDrawList());
         const std::string id = std::to_string(matchId);
         const std::string label = "MATCH " + id;
         ImGui::Dummy(ImVec2(0.0f, S(4.0f)));
@@ -693,7 +697,7 @@ namespace ScoreboardLegacyView {
         const float tableHeader = line + std::ceil(fontSize * 0.85f) + RowVerticalPad * 2.0f;
         const float row = PortraitSize + RowVerticalPad * 2.0f;
         const auto team = [&](const int rows) { return 30.0f + 6.0f + tableHeader + static_cast<float>(rows) * row + spacing; };
-        const float matchId = snapshot.matchId != 0 && !StreamerMode::Enabled() ? 4.0f + spacing + line + spacing : 0.0f;
+        const float matchId = snapshot.matchId != 0 && !StreamerMode::HidesFromPlayer() ? 4.0f + spacing + line + spacing : 0.0f;
         return WindowPadding.y * 2.0f + header + team(allies) + 10.0f + spacing + team(enemies) + matchId;
     }
 

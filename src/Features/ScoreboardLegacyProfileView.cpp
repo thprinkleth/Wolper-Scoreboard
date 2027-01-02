@@ -13,6 +13,7 @@
 #include "src/Features/ScoreboardLegacyWidgets.h"
 #include "src/Features/ScoreboardTheme.h"
 #include "src/Features/ScoreboardWidgets.h"
+#include "src/Overlay/Audience.h"
 #include "src/Overlay/OverlayMenuTheme.h"
 #include "src/Overlay/UiColor.h"
 #include "src/Overlay/UiWidgets.h"
@@ -171,8 +172,7 @@ namespace {
     void DrawIdentityHeader(const Snapshot& snapshot) {
         const std::string& name = snapshot.hasProfile ? snapshot.profile.name : snapshot.playerName;
         const std::string& playerId = snapshot.hasProfile ? snapshot.profile.id : snapshot.playerId;
-        const std::string shownName = StreamerMode::PlayerName(name);
-        const char* displayName = name.empty() ? "PLAYER PROFILE" : shownName.c_str();
+        const StreamerMode::Names names = name.empty() ? StreamerMode::Names{"PLAYER PROFILE", "PLAYER PROFILE"} : StreamerMode::NamesOf(name);
 
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImVec2 minimum = ImGui::GetCursorScreenPos();
@@ -190,21 +190,23 @@ namespace {
         ImFont* font = ImGui::GetFont();
         constexpr float nameFontSize = 20.0f;
         const ImVec2 namePosition(minimum.x + padding, minimum.y + 8.0f);
-        const float nameWidth = font->CalcTextSizeA(nameFontSize, FLT_MAX, 0.0f, displayName).x;
+        const float nameWidth = Audience::NameWidth(names, [&](const char* text) { return font->CalcTextSizeA(nameFontSize, FLT_MAX, 0.0f, text).x; });
         // The game caps other players' level at 999 while the profile can know more.
         const LivePlayer live = FindLivePlayer(playerId);
         const int level = std::max(snapshot.hasProfile ? snapshot.profile.level : 0, live.player ? live.player->level : 0);
         const BadgeLayout badge = DrawLevelBadge(level, minimum, maximum, namePosition, nameWidth, backPosition.x, backPosition.x - 8.0f, maximum.x - padding);
 
         const ImVec4 nameClip(namePosition.x, namePosition.y, badge.nameClipMaxX, namePosition.y + nameFontSize + 2.0f);
-        draw->AddText(font, nameFontSize, namePosition, ImGui::GetColorU32(ScoreboardTheme::TitleText), displayName, nullptr, 0.0f, &nameClip);
+        Audience::DrawName(draw, names, [&](const char* text) { draw->AddText(font, nameFontSize, namePosition, ImGui::GetColorU32(ScoreboardTheme::TitleText), text, nullptr, 0.0f, &nameClip); });
 
-        const std::string idLabel = playerId.empty() || StreamerMode::Enabled() ? "ID --" : "ID " + playerId;
+        const std::string noId = "ID --";
+        const std::string wholeId = playerId.empty() ? noId : "ID " + playerId;
+        const StreamerMode::Names ids{StreamerMode::HidesFromPlayer() ? noId : wholeId, StreamerMode::Enabled() ? noId : wholeId};
         const ImVec4 idClip(minimum.x + padding, minimum.y + 41.0f, badge.idClipMaxX, minimum.y + 59.0f);
         const ImVec2 idPosition(minimum.x + padding, minimum.y + 43.0f);
-        draw->AddText(font, ImGui::GetFontSize(), idPosition, ScoreboardTheme::Muted(), idLabel.c_str(), nullptr, 0.0f, &idClip);
+        Audience::DrawName(draw, ids, [&](const char* text) { draw->AddText(font, ImGui::GetFontSize(), idPosition, ScoreboardTheme::Muted(), text, nullptr, 0.0f, &idClip); });
 
-        const float idWidth = font->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, 0.0f, idLabel.c_str()).x;
+        const float idWidth = font->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, 0.0f, ids.player.c_str()).x;
         CopyOnClick("##copyName", namePosition, ImVec2(std::min(namePosition.x + nameWidth, nameClip.z), nameClip.w), namePosition.y + nameFontSize, ImGui::GetColorU32(ScoreboardTheme::TitleText), name);
         CopyOnClick("##copyId", idPosition, ImVec2(std::min(idPosition.x + idWidth, idClip.z), idClip.w), idPosition.y + ImGui::GetFontSize(), ScoreboardTheme::Muted(), playerId);
 
@@ -337,7 +339,9 @@ namespace {
         // The game hides private profiles from its matches until their own history names them.
         const bool unnamed = player.name.empty();
         ImGui::SetCursorScreenPos(ImVec2(rowStart.x + kHistoryPortraitSize + 8.0f, rowStart.y + (kHistoryPortraitSize - ImGui::GetTextLineHeight()) * 0.5f));
-        ImGui::TextColored(isTracked ? ScoreboardTheme::LocalNameText : (unnamed ? ScoreboardTheme::MutedText : ScoreboardTheme::NameText), "%s", unnamed ? "Private profile" : StreamerMode::PlayerName(player.name).c_str());
+        ImGui::PushStyleColor(ImGuiCol_Text, isTracked ? ScoreboardTheme::LocalNameText : (unnamed ? ScoreboardTheme::MutedText : ScoreboardTheme::NameText));
+        Audience::NameText(unnamed ? StreamerMode::Names{"Private profile", "Private profile"} : StreamerMode::NamesOf(player.name));
+        ImGui::PopStyleColor();
         if (player.party > 0) {
             ImGui::SameLine(0.0f, 7.0f);
             ImGui::PushStyleColor(ImGuiCol_Text, ScoreboardTheme::Party(player.party));
@@ -459,12 +463,15 @@ namespace {
         if (summary != snapshot.matches.end()) {
             namespace Palette = OverlayMenuTheme::Palette;
             // The match's id stands at the right end, under the way back.
-            const std::vector<UiWidgets::Fact> id{{StreamerMode::Enabled() ? std::string() : "MATCH " + summary->id, Palette::TextFaint}};
+            const std::vector<UiWidgets::Fact> id{{StreamerMode::HidesFromPlayer() ? std::string() : "MATCH " + summary->id, Palette::TextFaint}};
             const float idWidth = UiWidgets::FactLineWidth(id);
             const float width = ImGui::GetContentRegionAvail().x;
             const ImVec2 at = ImGui::GetCursorScreenPos();
             UiWidgets::FactLine(at, width - idWidth, {{OrDash(summary->map), Palette::Text}, {OrDash(summary->date), Palette::TextMuted}, {ScoreboardFormat::Duration(summary->durationSeconds).c_str(), Palette::TextFaint}});
-            UiWidgets::FactLine(ImVec2(at.x + width - idWidth, at.y), idWidth, id);
+            {
+                const Audience::Private player(ImGui::GetWindowDrawList());
+                UiWidgets::FactLine(ImVec2(at.x + width - idWidth, at.y), idWidth, id);
+            }
             ImGui::Dummy(ImVec2(width, ImGui::GetTextLineHeight()));
         }
         Attribution();

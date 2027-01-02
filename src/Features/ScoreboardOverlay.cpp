@@ -24,6 +24,7 @@
 #include "src/Features/ScoreboardWidgets.h"
 #include "src/Game/GameContext.h"
 #include "src/Input/InputBinding.h"
+#include "src/Overlay/Audience.h"
 #include "src/Overlay/OverlayMenuTheme.h"
 #include "src/Overlay/OverlayPlacement.h"
 #include "src/Overlay/UiColor.h"
@@ -704,7 +705,7 @@ namespace {
         UiWidgets::PopHudStyle();
     }
     struct DraftCheater {
-        std::string name;
+        StreamerMode::Names names;
         bool isAlly = false;
     };
 
@@ -724,11 +725,11 @@ namespace {
             if (player.redacted || player.isBot || player.playerId.empty()) continue;
             const auto entry = roster->profiles.find(player.playerId);
             if (!player.knownCheater && (entry == roster->profiles.end() || !entry->second.cheater)) continue;
-            found.push_back({StreamerMode::PlayerName(player.name, player.isLocal, player.isAlly), player.isAlly});
+            found.push_back({StreamerMode::NamesOf(player.name, player.isLocal, player.isAlly), player.isAlly});
         }
         std::sort(found.begin(), found.end(), [](const DraftCheater& a, const DraftCheater& b) {
             if (a.isAlly != b.isAlly) return !a.isAlly;
-            return a.name < b.name;
+            return a.names.viewers < b.names.viewers;
         });
         return found;
     }
@@ -798,7 +799,7 @@ namespace {
                 const ImVec2 rowPos = ImGui::GetCursorScreenPos();
                 const float nameMaxX = rowPos.x + std::max(40.0f, contentWidth - teamWidth - 12.0f);
                 draw->PushClipRect(rowPos, ImVec2(nameMaxX, rowPos.y + lineHeight + 2.0f), true);
-                draw->AddText(rowPos, OverlayMenuTheme::Palette::Text, cheater.name.c_str());
+                Audience::DrawName(draw, cheater.names, [&](const char* name) { draw->AddText(rowPos, OverlayMenuTheme::Palette::Text, name); });
                 draw->PopClipRect();
                 draw->AddText(ImVec2(rowPos.x + contentWidth - teamWidth, rowPos.y), cheater.isAlly ? OverlayMenuTheme::Palette::TextMuted : OverlayMenuTheme::Palette::Danger, teamLabel);
                 ImGui::Dummy(ImVec2(contentWidth, lineHeight));
