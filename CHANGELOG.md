@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.0.0
+
+- Update all Wolper mods to 6.0.0
+
 ## 5.5.0
 
 - New optional columns: Rank, Hit rate and Headshots
