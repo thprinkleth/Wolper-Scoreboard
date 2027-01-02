@@ -13,6 +13,7 @@
 #include "src/Features/ScoreboardLegacyWidgets.h"
 #include "src/Features/ScoreboardTheme.h"
 #include "src/Features/ScoreboardWidgets.h"
+#include "src/Overlay/OverlayMenuTheme.h"
 #include "src/Overlay/UiColor.h"
 #include "src/Overlay/UiWidgets.h"
 #include "src/State/StreamerMode.h"
@@ -456,8 +457,15 @@ namespace {
 
         const auto summary = std::find_if(snapshot.matches.begin(), snapshot.matches.end(), [&snapshot](const Match& match) { return match.id == snapshot.selectedMatchId; });
         if (summary != snapshot.matches.end()) {
-            const std::string match = StreamerMode::Enabled() ? std::string() : "  |  MATCH " + summary->id;
-            ImGui::TextDisabled("%s%s  |  %s  |  %s", OrDash(summary->map), match.c_str(), OrDash(summary->date), ScoreboardFormat::Duration(summary->durationSeconds).c_str());
+            namespace Palette = OverlayMenuTheme::Palette;
+            // The match's id stands at the right end, under the way back.
+            const std::vector<UiWidgets::Fact> id{{StreamerMode::Enabled() ? std::string() : "MATCH " + summary->id, Palette::TextFaint}};
+            const float idWidth = UiWidgets::FactLineWidth(id);
+            const float width = ImGui::GetContentRegionAvail().x;
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            UiWidgets::FactLine(at, width - idWidth, {{OrDash(summary->map), Palette::Text}, {OrDash(summary->date), Palette::TextMuted}, {ScoreboardFormat::Duration(summary->durationSeconds).c_str(), Palette::TextFaint}});
+            UiWidgets::FactLine(ImVec2(at.x + width - idWidth, at.y), idWidth, id);
+            ImGui::Dummy(ImVec2(width, ImGui::GetTextLineHeight()));
         }
         Attribution();
         ImGui::Separator();

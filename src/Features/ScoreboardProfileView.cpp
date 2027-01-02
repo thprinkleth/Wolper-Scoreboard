@@ -47,7 +47,6 @@ namespace {
     constexpr float kIdentityHeight = 62.0f;
     constexpr float kCloseButtonSize = 20.0f;
     constexpr float kInset = 14.0f;
-    constexpr const char* kSeparator = " \xC2\xB7 ";
     constexpr const char* kSource = "Tempest Stats";
 
     float g_scale = 1.0f;
@@ -137,6 +136,10 @@ namespace {
 
     void DrawRunsRight(const float right, const float centerY, const std::vector<Run>& runs, const float size) {
         DrawRuns(right - RunsWidth(runs, size), centerY, runs, size);
+    }
+
+    void DrawFacts(const float x, const float centerY, const float width, const std::vector<UiWidgets::Fact>& facts, const float size) {
+        UiWidgets::FactLine(ImVec2(x, centerY - size * 0.5f), width, facts, size / ImGui::GetFontSize());
     }
 
     void TrackedLabel(const float x, const float centerY, const char* label, const ImU32 color) {
@@ -229,19 +232,20 @@ namespace {
         return live;
     }
 
-    void DrawFooter(const Card& card, const std::vector<Run>& left, void (*action)() = nullptr, const char* actionId = nullptr) {
+    void DrawFooter(const Card& card, const std::vector<UiWidgets::Fact>& left, void (*action)() = nullptr, const char* actionId = nullptr) {
         const float height = S(kStripHeight) * 0.93f;
         const float top = card.max.y - height;
         Strip(card, top, height, ImDrawFlags_RoundCornersBottom, true, false);
         const float centerY = top + height * 0.5f;
         const float size = S(kSmallFontSize - 0.5f);
-        DrawRuns(card.min.x + S(kInset), centerY, left, size);
+        const float sourceX = card.max.x - S(kInset) - TextWidth(Regular(), size, kSource);
+        DrawFacts(card.min.x + S(kInset), centerY, sourceX - S(8.0f) - card.min.x - S(kInset), left, size);
         if (action) {
             ImGui::SetCursorScreenPos(ImVec2(card.min.x, top));
             if (ImGui::InvisibleButton(actionId, ImVec2(card.Width() * 0.6f, height))) action();
             if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
         }
-        PutText(Regular(), size, ImVec2(card.max.x - S(kInset) - TextWidth(Regular(), size, kSource), centerY - size * 0.5f), card.palette.textFaint, kSource);
+        PutText(Regular(), size, ImVec2(sourceX, centerY - size * 0.5f), card.palette.textFaint, kSource);
     }
 
     std::vector<Run> KdaRuns(const int kills, const int deaths, const int assists, const ResolvedPalette& palette) {
@@ -310,23 +314,15 @@ namespace {
         const float lineY = top + S(41.0f);
         float x = left;
         const int level = std::max(profile ? profile->level : 0, live.player ? live.player->level : 0);
-        const auto separator = [&] {
-            PutText(Regular(), smallSize, ImVec2(x, lineY - smallSize * 0.5f), card.palette.textFaint, kSeparator);
-            x += TextWidth(Regular(), smallSize, kSeparator);
-        };
-        if (level > 0) {
-            Text text;
-            std::snprintf(text.value, sizeof(text.value), "Lvl %d", level);
-            PutText(Regular(), smallSize, ImVec2(x, lineY - smallSize * 0.5f), card.palette.text, text.c_str());
-            x += TextWidth(Regular(), smallSize, text.c_str());
-        }
+        std::vector<UiWidgets::Fact> facts;
+        if (level > 0) facts.push_back({"Lvl " + std::to_string(level), card.palette.textMuted});
         if (live.player && live.player->lobby.HasRating()) {
-            if (level > 0) separator();
-            Text text;
-            std::snprintf(text.value, sizeof(text.value), "%.0f Elo", live.player->lobby.rating);
-            PutText(Regular(), smallSize, ImVec2(x, lineY - smallSize * 0.5f), card.palette.text, text.c_str());
-            x += TextWidth(Regular(), smallSize, text.c_str());
+            Text elo;
+            std::snprintf(elo.value, sizeof(elo.value), "%.0f Elo", live.player->lobby.rating);
+            facts.push_back({elo.c_str(), card.palette.text});
         }
+        DrawFacts(x, lineY, nameRoom, facts, smallSize);
+        x += UiWidgets::FactLineWidth(facts, smallSize / ImGui::GetFontSize());
         if (state.showPlatformIcon && profile && !profile->platform.empty()) {
             const float icon = S(12.0f);
             x += S(7.0f);
@@ -500,11 +496,11 @@ namespace {
 
             const float textLeft = left + portrait + S(10.0f);
             const float textTop = centerY - (nameSize + S(2.0f) + smallSize) * 0.5f;
-            Text games;
-            std::snprintf(games.value, sizeof(games.value), "%d game%s%s", record.games, record.games == 1 ? "" : "s", kSeparator);
-            ImGui::PushClipRect(ImVec2(textLeft, y), ImVec2(right - kdaWidth - S(8.0f), y + rowHeight), true);
+            const float textRight = right - kdaWidth - S(8.0f);
+            ImGui::PushClipRect(ImVec2(textLeft, y), ImVec2(textRight, y + rowHeight), true);
             PutText(Regular(), nameSize, ImVec2(textLeft, textTop), palette.text, record.champion.c_str());
-            DrawRuns(textLeft, textTop + nameSize + S(2.0f) + smallSize * 0.5f, {{games.c_str(), palette.textMuted, false}, {ScoreboardFormat::WinRate(record.wins, record.games - record.wins).c_str(), ScoreboardTheme::WinRate(record.wins, record.games - record.wins), true}}, smallSize);
+            const int losses = record.games - record.wins;
+            DrawFacts(textLeft, textTop + nameSize + S(2.0f) + smallSize * 0.5f, textRight - textLeft, {{std::to_string(record.games) + (record.games == 1 ? " game" : " games"), palette.textMuted}, {ScoreboardFormat::WinRate(record.wins, losses).c_str(), ScoreboardTheme::WinRate(record.wins, losses), true}}, smallSize);
             ImGui::PopClipRect();
             y += rowHeight;
         }
@@ -531,11 +527,11 @@ namespace {
         DrawMostPlayed(card, y, bottom - S(6.0f), snapshot.matches);
     }
 
-    std::vector<Run> UpdatedRuns(const Snapshot& snapshot, const ResolvedPalette& palette) {
-        if (snapshot.updating) return {{"Updating\xE2\x80\xA6", palette.textMuted, false}};
-        if (!snapshot.updateError.empty()) return {{"Update failed", OverlayMenuTheme::Palette::Danger, false}, {kSeparator, palette.textFaint, false}, {"Try again", palette.text, true}};
+    std::vector<UiWidgets::Fact> UpdatedFacts(const Snapshot& snapshot, const ResolvedPalette& palette) {
+        if (snapshot.updating) return {{"Updating\xE2\x80\xA6", palette.textMuted}};
+        if (!snapshot.updateError.empty()) return {{"Update failed", OverlayMenuTheme::Palette::Danger}, {"Retry", palette.text, true}};
         if (!snapshot.hasProfile || snapshot.profile.lastUpdated.empty()) return {};
-        return {{"Updated " + ScoreboardFormat::RelativeTime(snapshot.profile.lastUpdated), palette.textMuted, false}};
+        return {{"Updated " + ScoreboardFormat::RelativeTime(snapshot.profile.lastUpdated), palette.textMuted}};
     }
 
     std::string WaitDetail() {
@@ -603,21 +599,15 @@ namespace {
         const float kdaSize = S(kSmallFontSize + 1.0f);
         const Text result = ResultLabel(match.won, match.hasScore, match.score, match.opponentScore);
         const float resultSize = S(kSmallFontSize);
-        const float rightWidth = std::max(RunsWidth(kda, kdaSize), TextWidth(Strong(), resultSize, result.c_str()));
+        const float resultLeft = right - TextWidth(Strong(), resultSize, result.c_str());
         const float rightTop = centerY - (kdaSize + S(2.0f) + resultSize) * 0.5f;
         DrawRunsRight(right, rightTop + kdaSize * 0.5f, kda, kdaSize);
-        PutText(Strong(), resultSize, ImVec2(right - TextWidth(Strong(), resultSize, result.c_str()), rightTop + kdaSize + S(2.0f)), accent, result.c_str());
+        PutText(Strong(), resultSize, ImVec2(resultLeft, rightTop + kdaSize + S(2.0f)), accent, result.c_str());
 
-        std::string detail = match.queue.empty() ? match.map : match.queue;
-        const auto add = [&detail](const char* part) {
-            if (!detail.empty()) detail += kSeparator;
-            detail += part;
-        };
-        if (!match.date.empty()) add(ShortDate(match.date).c_str());
-        ImGui::PushClipRect(ImVec2(x, top), ImVec2(std::max(x, right - rightWidth - S(8.0f)), maximum.y), true);
+        ImGui::PushClipRect(ImVec2(x, top), ImVec2(std::max(x, right - RunsWidth(kda, kdaSize) - S(8.0f)), maximum.y), true);
         PutText(Regular(), bodySize, ImVec2(x, textTop), palette.text, match.champion.c_str());
-        PutText(Regular(), smallSize, ImVec2(x, textTop + bodySize + S(2.0f)), palette.textMuted, detail.c_str());
         ImGui::PopClipRect();
+        DrawFacts(x, textTop + bodySize + S(2.0f) + smallSize * 0.5f, resultLeft - S(8.0f) - x, {{match.queue.empty() ? match.map : match.queue, palette.textMuted}, {ShortDate(match.date).c_str(), palette.textFaint}}, smallSize);
         return clicked;
     }
 
@@ -710,7 +700,7 @@ namespace ScoreboardProfileView {
         }
 
         const bool canRetry = !snapshot.updateError.empty();
-        DrawFooter(card, UpdatedRuns(snapshot, card.palette), canRetry ? PlayerProfileClient::Retry : nullptr, "##retryUpdate");
+        DrawFooter(card, UpdatedFacts(snapshot, card.palette), canRetry ? PlayerProfileClient::Retry : nullptr, "##retryUpdate");
         OutlineCard(card);
         ImGui::PopFont();
         ImGui::SetCursorScreenPos(card.min);

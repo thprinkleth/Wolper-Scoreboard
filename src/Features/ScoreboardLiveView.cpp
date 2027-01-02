@@ -69,7 +69,6 @@ namespace {
     constexpr float kTeamRailTracking = 0.26f;
     constexpr float kEloRailTracking = 0.14f;
     constexpr int kKillStreakMinimum = 5;
-    constexpr const char* kSeparator = " \xC2\xB7 ";
 
     // The switch key steps it from the input thread; ActiveTab wraps it into the
     // tab list.
@@ -542,8 +541,7 @@ namespace {
         return maximum.x;
     }
 
-    // Draws the profile sub-line (Elo · Lvl · WR% · KDA) with win-rate tinted
-    // semantically.
+    // Whether there is anything for the line under the name: Elo, level, win rate and career KDA.
     bool HasProfileMeta(const Scoreboard::PlayerEntry& player, const PlayerProfileClient::ProfileSummary* summary, const int level) {
         const ScoreboardProduct::State& state = ScoreboardProduct::state;
         if (state.showPlayerElo && player.lobby.HasRating()) return true;
@@ -553,47 +551,28 @@ namespace {
         return false;
     }
 
-    void DrawProfileMeta(const Scoreboard::PlayerEntry& player, const PlayerProfileClient::ProfileSummary* summary, const int level, const float x, const float y, const float smallSize, const ScoreboardTheme::ResolvedPalette& palette) {
+    void DrawProfileMeta(const Scoreboard::PlayerEntry& player, const PlayerProfileClient::ProfileSummary* summary, const int level, const ImVec2& position, const float width, const float smallSize, const ScoreboardTheme::ResolvedPalette& palette) {
         const ScoreboardProduct::State& state = ScoreboardProduct::state;
-        ImFont* font = ImGui::GetFont();
-        float cursorX = x;
-        bool hasPrevious = false;
-        const auto sep = [&]() {
-            if (!hasPrevious) {
-                hasPrevious = true;
-                return;
-            }
-            PutText(font, smallSize, ImVec2(cursorX, y), palette.textFaint, kSeparator);
-            cursorX += TextWidth(font, smallSize, kSeparator);
-        };
-
+        std::vector<UiWidgets::Fact> facts;
         if (state.showPlayerElo && player.lobby.HasRating()) {
-            sep();
             Text elo;
             std::snprintf(elo.value, sizeof(elo.value), "%.0f Elo", player.lobby.rating);
-            PutText(font, smallSize, ImVec2(cursorX, y), palette.text, elo.c_str());
-            cursorX += TextWidth(font, smallSize, elo.c_str());
+            facts.push_back({elo.c_str(), palette.text});
         }
-        if (state.showLevel && level > 0) {
-            sep();
-            Text lvl;
-            std::snprintf(lvl.value, sizeof(lvl.value), "Lvl %d", level);
-            PutText(font, smallSize, ImVec2(cursorX, y), palette.textMuted, lvl.c_str());
-            cursorX += TextWidth(font, smallSize, lvl.c_str());
-        }
+        if (state.showLevel && level > 0) facts.push_back({"Lvl " + std::to_string(level), palette.textMuted});
         if (state.showWinRate && summary) {
-            sep();
             Text wr;
             std::snprintf(wr.value, sizeof(wr.value), "%s WR", ScoreboardFormat::WinRate(summary->wins, summary->losses).c_str());
-            PutText(font, smallSize, ImVec2(cursorX, y), ScoreboardTheme::WinRate(summary->wins, summary->losses), wr.c_str());
-            cursorX += TextWidth(font, smallSize, wr.c_str());
+            facts.push_back({wr.c_str(), ScoreboardTheme::WinRate(summary->wins, summary->losses)});
         }
         if (state.showCareerKda && summary && summary->kills >= 0 && summary->deaths >= 0 && summary->assists >= 0) {
-            sep();
             Text kda;
             std::snprintf(kda.value, sizeof(kda.value), "%.2f KDA", ScoreboardFormat::KdaRatio(summary->kills, summary->deaths, summary->assists));
-            PutText(font, smallSize, ImVec2(cursorX, y), palette.textMuted, kda.c_str());
+            // Beside the level, with no win rate between them, it takes the other tone.
+            const bool afterLevel = !facts.empty() && facts.back().color == palette.textMuted;
+            facts.push_back({kda.c_str(), afterLevel ? palette.text : palette.textMuted});
         }
+        UiWidgets::FactLine(position, width, facts, smallSize / ImGui::GetFontSize());
     }
 
     void DrawIdentity(const Scoreboard::PlayerEntry& player, const PlayerProfileClient::ProfileSummary* summary, const ScoreboardTheme::ResolvedPalette& palette, const float x, const float maxRight, const float centerY, const bool showMutedTags, const bool hovered) {
@@ -691,7 +670,7 @@ namespace {
             const ImU32 color = ScoreboardTheme::Party(player.partyNumber);
             Chip(tagX, tagY, party.c_str(), color, WithAlpha(color, 36));
         }
-        if (hasMeta) DrawProfileMeta(player, summary, displayLevel, x, nameY + bodySize + lineGap, smallSize, palette);
+        if (hasMeta) DrawProfileMeta(player, summary, displayLevel, ImVec2(x, nameY + bodySize + lineGap), maxRight - x, smallSize, palette);
     }
 
     Text FormatStatNumber(const long long value, ImFont* font, const float size, const float width) {
@@ -1722,26 +1701,32 @@ namespace {
         }
     }
 
-    // In a history match's bottom bar, where live puts the Stats / Loadouts switch.
+    // In a history match's bottom bar, where live puts the Stats / Loadouts switch. Its name is on the lighter half and
+    // the match's date on the other.
     void DrawHistoryTag(const ScoreboardLiveView::History& history, const float centerX, const float minLeft, const float maxRight, const float centerY, const float barHeight, const ScoreboardTheme::ResolvedPalette& palette) {
         ImFont* strong = OverlayMenuTheme::StrongFont();
         const float fontSize = S(kSmallFontSize - 0.5f);
-        std::string label = "MATCH HISTORY";
-        if (!history.date.empty()) label += kSeparator + history.date;
-        float tagW = TextWidth(strong, fontSize, label.c_str()) + S(18.0f);
-        if (tagW > maxRight - minLeft) {
+        const float padding = S(18.0f);
+        const char* label = "MATCH HISTORY";
+        float labelW = TextWidth(strong, fontSize, label) + padding;
+        float dateW = history.date.empty() ? 0.0f : TextWidth(ImGui::GetFont(), fontSize, history.date.c_str()) + padding;
+        if (labelW + dateW > maxRight - minLeft) {
             label = "HISTORY";
-            tagW = TextWidth(strong, fontSize, label.c_str()) + S(18.0f);
-            if (tagW > maxRight - minLeft) return;
+            labelW = TextWidth(strong, fontSize, label) + padding;
+            dateW = 0.0f;
+            if (labelW > maxRight - minLeft) return;
         }
+        const float tagW = labelW + dateW;
         const float tagH = std::min(barHeight - S(6.0f), S(20.0f));
         const float tagLeft = std::clamp(centerX - tagW * 0.5f, minLeft, std::max(minLeft, maxRight - tagW));
         const ImVec2 tagMin(tagLeft, centerY - tagH * 0.5f);
         const ImVec2 tagMax(tagLeft + tagW, centerY + tagH * 0.5f);
         ImDrawList* draw = ImGui::GetWindowDrawList();
-        draw->AddRectFilled(tagMin, tagMax, WithAlpha(palette.bestStat, 30), S(5.0f));
+        draw->AddRectFilled(tagMin, tagMax, palette.slotFill, S(5.0f));
+        draw->AddRectFilled(tagMin, ImVec2(tagMin.x + labelW, tagMax.y), WithAlpha(palette.bestStat, 44), S(5.0f), dateW > 0.0f ? ImDrawFlags_RoundCornersLeft : ImDrawFlags_RoundCornersAll);
         draw->AddRect(tagMin, tagMax, WithAlpha(palette.bestStat, 120), S(5.0f), 0, 1.0f);
-        CenteredText(strong, fontSize, tagMin.x, tagW, centerY, palette.bestStat, label.c_str());
+        CenteredText(strong, fontSize, tagMin.x, labelW, centerY, palette.bestStat, label);
+        if (dateW > 0.0f) CenteredText(ImGui::GetFont(), fontSize, tagMin.x + labelW, dateW, centerY, palette.text, history.date.c_str());
     }
 
     int FindColumnConfigIndex(const StatColumn col) {
