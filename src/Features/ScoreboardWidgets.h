@@ -9,6 +9,9 @@
 namespace PlayerProfileClient {
     struct MarkDetails;
 }
+namespace Scoreboard {
+    struct PlayerEntry;
+}
 
 // Drawing pieces shared by the scoreboard and the panels beside it, so both follow
 // the same density, type, and tinting.
@@ -50,6 +53,9 @@ namespace ScoreboardWidgets {
 
     // A pending portrait is dimmed: a draft pick that is not locked in yet.
     void ChampionPortrait(const std::string& champion, const ImVec2& position, float size, ImU32 border, bool pending = false);
+    // The portrait of someone in the match or its draft. Viewers of a stream get the one of an unknown champion where the
+    // game doesn't show the pick yet.
+    void PlayerPortrait(const Scoreboard::PlayerEntry& player, const ImVec2& position, float size, ImU32 border);
 
     // Copies text when its area is clicked. Hovering underlines it, and the
     // underline turns the ally colour for a moment after a copy.

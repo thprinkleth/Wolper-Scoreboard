@@ -1078,7 +1078,7 @@ namespace {
             const float portrait = S(PortraitBaseSize());
             const ImVec2 position(textX, centerY - portrait * 0.5f);
             const ImU32 border = player.knownCheater || (summary && summary->cheater) ? OverlayMenuTheme::Palette::Danger : IM_COL32(255, 255, 255, 24);
-            ScoreboardWidgets::ChampionPortrait(player.champion, position, portrait, border, player.championPending);
+            ScoreboardWidgets::PlayerPortrait(player, position, portrait, border);
             if (state.showPassiveIcon && player.passiveId > 0) {
                 const float badge = S(18.0f);
                 ScoreboardLoadoutView::PassiveIcon(player, ImVec2(position.x + portrait - badge + S(5.0f), position.y + portrait - badge), badge, g_scale, interactiveWidgets && table.interactive);

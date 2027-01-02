@@ -41,6 +41,8 @@ namespace Scoreboard {
         std::string champion;
         // Draft only: the champion is chosen but not locked in yet.
         bool championPending = false;
+        // Draft only: an enemy's champion that the game itself doesn't show yet. The viewers of a stream don't see it.
+        bool championUnrevealed = false;
         int kills = 0;
         int deaths = 0;
         int assists = 0;

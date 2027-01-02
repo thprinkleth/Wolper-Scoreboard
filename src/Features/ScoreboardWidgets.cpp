@@ -4,16 +4,19 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "src/Features/PlayerProfileClient.h"
+#include "src/Features/ScoreboardDataStore.h"
 #include "src/Features/ScoreboardTheme.h"
 #include "src/Overlay/Audience.h"
 #include "src/Overlay/ChampionPortraits.h"
 #include "src/Overlay/OverlayMenuTheme.h"
 #include "src/Overlay/UiColor.h"
 #include "src/Overlay/UiWidgets.h"
+#include "src/Runtime/ProductExtension.h"
 #include "src/ScoreboardState.h"
 #include "src/State/StreamerMode.h"
 
@@ -401,6 +404,17 @@ namespace ScoreboardWidgets {
             draw->AddText(ImVec2(position.x + (size - textSize.x) * 0.5f, position.y + (size - textSize.y) * 0.5f), OverlayMenuTheme::Palette::TextMuted, "?");
         }
         draw->AddRect(position, maximum, border, rounding);
+    }
+
+    void PlayerPortrait(const Scoreboard::PlayerEntry& player, const ImVec2& position, const float size, const ImU32 border) {
+        std::optional<Audience::Only> only;
+        if (player.championUnrevealed && !player.champion.empty() && ProductExtension::Viewers()) {
+            only.emplace(ImGui::GetWindowDrawList(), Audience::Who::Viewers);
+            ChampionPortrait({}, position, size, border);
+            only.reset();
+            only.emplace(ImGui::GetWindowDrawList(), Audience::Who::Player);
+        }
+        ChampionPortrait(player.champion, position, size, border, player.championPending);
     }
 
     void CopyOnClick(const char* id, const ImVec2& minimum, const ImVec2& maximum, float underlineY, ImU32 color, const std::string& text) {

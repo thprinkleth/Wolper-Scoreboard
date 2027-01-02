@@ -79,6 +79,7 @@ namespace {
             if (!isBot && resolvedName) ScoreboardMute::UpdatePlayer(entry, SDK::FString(resolvedName), playerId);
             entry.champion = DraftPicks::Champion(data, member, entry.isLocal || lobbyAlly.value_or(false));
             entry.championPending = !entry.champion.empty() && !DraftLobby::IsLockedIn(member).value_or(true);
+            entry.championUnrevealed = !entry.isAlly && !(member->m_pSelectedChamp && member->m_pSelectedChamp->m_pChampion);
             snapshot.players.push_back(std::move(entry));
         }
         return match->dwMatchId.A;

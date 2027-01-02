@@ -428,7 +428,7 @@ namespace {
         const float lineHeight = ImGui::GetTextLineHeight();
         ImVec2 namePosition = rowStart;
         if (showPortraits) {
-            ScoreboardWidgets::ChampionPortrait(player.champion, rowStart, portrait, WithAlpha(team.accent, player.isLocal ? 255 : 150), player.championPending);
+            ScoreboardWidgets::PlayerPortrait(player, rowStart, portrait, WithAlpha(team.accent, player.isLocal ? 255 : 150));
             namePosition.x += portrait + S(10.0f);
         }
         // The game caps other players' level at 999 while the profile can know more.
