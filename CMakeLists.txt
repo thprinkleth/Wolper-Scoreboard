@@ -52,7 +52,7 @@ else()
     set(WOLPER_SCOREBOARD_STANDARD_ALL_IN_ONE ALL_IN_ONE)
 endif()
 
-set(WOLPER_SCOREBOARD_VERSION 6.0.0)
+set(WOLPER_SCOREBOARD_VERSION 6.0.1-postrelease)
 
 wolper_add_product(
     TARGET WolperScoreboard OUTPUT WolperScoreboard
